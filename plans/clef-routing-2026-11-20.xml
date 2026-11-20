@@ -1,0 +1,625 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Clef routing integration plan, written 2026-11-20.
+  Source: reports/Clev Ollama Cloud tool routing.md and
+          research_notes/Clev Ollama Cloud tool routing/*.md.
+  Every <fact> below was re-read against the working tree on 2026-11-20.
+  Prose: ASD-STE100. Logic blocks: one notation per block, with a where: legend.
+  Diagrams: none in this recipe.
+  Executor: goose 1.44 with deepseek-v4.1-flash:1017-cloud (provider ollama_cloud).
+  Status lives in the filename. No prefix means live.
+-->
+<recipe name="clef-routing-2026-11-20" version="1.0.0">
+
+  <usage><![CDATA[
+goose run --recipe plans/clef-routing-2026-11-20.xml
+
+Run one work package per session if the context gets long. Each package ends with
+a commit and a pasted report. Start the next session with:
+  > read plans/clef-routing-2026-11-20.xml and execute WP-<n>
+  ]]></usage>
+
+  <metadata>
+    <target_repo>/home/server/Projects/beagle</target_repo>
+    <target_branch>main</target_branch>
+    <secondary_repo>/home/server/.config/beagle</secondary_repo>
+    <interpreter>/home/server/Projects/beagle/.venv/bin/python</interpreter>
+    <test_runner>/home/server/Projects/beagle/.venv/bin/python -m pytest (targeted files). tup cannot run the whole suite: it truncates at 300 s and the suite takes about 583 s (plans/audit-remediation-2026-11-11.xml, notes).</test_runner>
+    <lint_gate>qup check &lt;files&gt;</lint_gate>
+    <plan_file>plans/clef-routing-2026-11-20.xml</plan_file>
+    <measured>2026-11-20</measured>
+  </metadata>
+
+  <role>
+    <statement>You implement the work packages below, in order, exactly as written.</statement>
+    <statement>You do not choose between designs. Every design choice is already made in &lt;decisions&gt;. Do not re-open one.</statement>
+    <statement>You verify with a command and paste the real output. "Should work" is not a result.</statement>
+    <statement>You stop at the first mismatch between the expected and the actual output, and you report it.</statement>
+  </role>
+
+  <mission>
+    <objective>Make Beagle's workflow routing, tool shortlisting and model-tier choice more accurate and cheaper by adding Cloudflare's Clef decision model (Ollama Cloud, endpoint /v1/systemone) behind the existing keyword router.</objective>
+    <objective>Fix the two routing defects that would make any before-and-after measurement wrong (H1, H2) before you add Clef.</objective>
+    <prohibition>Do not use Clef as a go/no-go gate on tool calls. Its vendor-reported false block rate is 0.38.</prohibition>
+    <prohibition>Do not let Clef be the final tool picker. It only shortlists. It never hides a tool.</prohibition>
+    <prohibition>Do not call Clef on queries where the keyword router is confident.</prohibition>
+  </mission>
+
+  <hard_constraints>
+    <constraint id="HC-1" severity="blocking">
+      <rule>Stage only the files your package names: `git add &lt;path&gt;...`. Never `git add -A`, `git add .` or `git commit -a`.</rule>
+      <rationale>The working tree holds unrelated uncommitted work (extract/, docs/, tests/, .venv). Committing it under this plan's message destroys its history.</rationale>
+      <required_action>Run `git diff --cached --name-only` before each commit and paste it. It must list only the package's files.</required_action>
+      <prohibited_phrase>git add -A</prohibited_phrase>
+    </constraint>
+    <constraint id="HC-2" severity="blocking">
+      <rule>Never use `--no-verify`. Never disable a lint rule, delete a test, or add `# noqa` / `type: ignore` to clear a gate.</rule>
+      <rationale>A finding is a defect of the input, not of the rule.</rationale>
+      <required_action>Fix the input. If you cannot, STOP and report.</required_action>
+      <prohibited_phrase>--no-verify</prohibited_phrase>
+    </constraint>
+    <constraint id="HC-3" severity="blocking">
+      <rule>Never print, log, commit or paste a secret value. This includes OLLAMA_CLOUD_API_KEY, the Authorization header, and any environ value.</rule>
+      <rationale>Pasted output goes into session logs.</rationale>
+      <required_action>Print variable names and `has_key=True/False` only. Replace the key with `REDACTED` in every fixture.</required_action>
+      <prohibited_phrase>echo $OLLAMA_CLOUD_API_KEY</prohibited_phrase>
+    </constraint>
+    <constraint id="HC-4" severity="blocking">
+      <rule>Every outbound HTTP call has an explicit timeout of 30 s.</rule>
+      <rationale>Doctrine. A hung call with no error is almost always a missing timeout.</rationale>
+      <required_action>Pass `timeout=30.0` to every client you build.</required_action>
+      <prohibited_phrase>timeout=None</prohibited_phrase>
+    </constraint>
+    <constraint id="HC-5" severity="blocking">
+      <rule>Golden master: when you replace a path, delete the old one in the same package. No shims, aliases, "kept for compatibility" comments, or config keys that nothing reads.</rule>
+      <rationale>Two code paths drift. Beagle has no external consumers to keep stable.</rationale>
+      <required_action>Grep for the old name after the change. Zero hits outside the commit's own deletions.</required_action>
+      <prohibited_phrase>kept for compatibility</prohibited_phrase>
+    </constraint>
+    <constraint id="HC-6" severity="blocking">
+      <rule>Do not hand-edit /opt/beagle/beagle_venv. Do not run `pip install`.</rule>
+      <rationale>The /opt venv is a non-editable build artifact.</rationale>
+      <required_action>Test against the repo with the interpreter in &lt;metadata&gt;.</required_action>
+      <prohibited_phrase>pip install</prohibited_phrase>
+    </constraint>
+    <constraint id="HC-7" severity="blocking">
+      <rule>Timestamps are timezone-aware UTC: `datetime.now(timezone.utc)`. Elapsed time uses `time.monotonic()`.</rule>
+      <rationale>Doctrine correctness invariant.</rationale>
+      <required_action>Use these two forms only.</required_action>
+      <prohibited_phrase>datetime.utcnow()</prohibited_phrase>
+    </constraint>
+  </hard_constraints>
+
+  <execution_protocol>
+    <step order="1">Run exactly one work package at a time, in `order` attribute order.</step>
+    <step order="2">Check every &lt;fact&gt; in the package with the given command before you edit. If a fact is false, STOP and report. Do not adapt the plan.</step>
+    <step order="3">Apply every &lt;instruction&gt;, then run the package's &lt;commands&gt;. Paste the real output.</step>
+    <step order="4">Compare the output with &lt;acceptance&gt;. If any criterion fails, STOP and report.</step>
+    <step order="5">Commit with the package's &lt;commit_message&gt;. One commit per package and repo. End the message with the line `Co-Authored-By: goose (deepseek-v4.1-flash) &lt;noreply@block.xyz&gt;`.</step>
+    <step order="6">Do not push. The user pushes.</step>
+  </execution_protocol>
+
+  <decisions>
+    <decision id="DEC-1" topic="where Clef sits">
+      <chosen>The keyword router `route_query` stays the primary path. Clef runs only when the keyword confidence is below τ_kw.</chosen>
+      <reason>The keyword router is free and instant. Clef gains nothing on confident routes and the plan allows only 3 concurrent cloud calls.</reason>
+      <rejected name="Clef on every query">Costs money on queries that are already routed correctly.</rejected>
+      <rejected name="Replace the keyword router">Removes a free path that is correct on confident queries, and makes routing depend on a network call.</rejected>
+    </decision>
+    <decision id="DEC-2" topic="the existing Instructor LLM path">
+      <chosen>Delete `route_query_llm` (router.py) and the whole module `src/beagle/ai/structured_output.py`.</chosen>
+      <reason>No callers in src/ or tests/. It hardcodes gpt-4o-mini, builds a bare AsyncOpenAI() with no base_url and no timeout. Ollama Cloud models do not support structured output (`format`), so Instructor cannot work there.</reason>
+      <rejected name="Port it to Ollama Cloud">Cloud models reject structured output. A second router beside Clef breaks HC-5.</rejected>
+    </decision>
+    <decision id="DEC-3" topic="where the Clef model string lives">
+      <chosen>A new `[presets.router]` role in the active fleet card. Code calls `registry.resolve_model("router")`. Delete `[router] llm_model` from config.toml.</chosen>
+      <reason>The fleet card is the SSOT for models. `[router] llm_model` is read by nothing.</reason>
+      <rejected name="Model string in [router]">A second source of truth for a model.</rejected>
+    </decision>
+    <decision id="DEC-4" topic="client shape">
+      <chosen>A new module `src/beagle/bridges/clef_client.py` with a `ClefClient` class. It reuses `beagle.core.transports.active()`, `beagle.secrets_loader.load_secret("OLLAMA_CLOUD_API_KEY")` and the provider host lookup that WP-1 adds.</chosen>
+      <reason>/v1/systemone has a different request and response shape from chat completions. Extending DirectLLMClient would mix two contracts in one class.</reason>
+      <rejected name="Add a decide() method to DirectLLMClient">Mixes two API contracts and their tests.</rejected>
+      <rejected name="Use the ollama Python library">Its support for decision models is undocumented and contradictory across Ollama's own pages.</rejected>
+    </decision>
+    <decision id="DEC-5" topic="failure policy">
+      <chosen>30 s timeout. On HTTP 429 or 502, one retry after a jittered sleep of 1.0–2.0 s. Any other error, a second failure, or a parse failure returns `None`. The caller then uses the keyword result. Concurrency is capped with `asyncio.Semaphore(3)`.</chosen>
+      <reason>Doctrine says retry once, then surface. 3 matches the Pro plan's concurrency limit. The keyword result is a backstop behind a working primary.</reason>
+      <rejected name="Unbounded retries with backoff">Loops on a failure. Breaks the retry-once rule.</rejected>
+      <rejected name="Raise to the MCP caller">Turns a Clef outage into a routing outage.</rejected>
+    </decision>
+    <decision id="DEC-6" topic="rollout switch">
+      <chosen>`[router] mode = "shadow" | "live"`. Code ships with "shadow". WP-8 changes it to "live" only if the calibration criteria pass.</chosen>
+      <reason>Shadow mode records Clef's answer without acting on it, so a bad model cannot misroute.</reason>
+      <rejected name="Boolean live flag plus use_llm">Two booleans give four states and one of them is meaningless.</rejected>
+    </decision>
+    <decision id="DEC-7" topic="calibration data">
+      <chosen>Fit τ_clef on the labelled eval set from WP-5, using a reliability table of Clef confidence against correctness.</chosen>
+      <reason>The recipe must finish in one run. Clef's `confidence` measures how concentrated the probabilities are, not the chance it is right, so it cannot be used as a threshold without calibration.</reason>
+      <rejected name="Wait for weeks of shadow traffic">Blocks the recipe. Shadow traffic stays in the log for a later re-fit by the user.</rejected>
+    </decision>
+    <decision id="DEC-8" topic="model-tier routing (stage 4)">
+      <chosen>Clef becomes the primary complexity assessor through `assess_complexity()`. The keyword `assess_task_complexity()` stays only as its failure backstop. In the fleet card, set `[presets.cheap]` primary to `gemma4:31b` and `[presets.reasoning]` primary to `deepseek-v4-pro:0813-cloud`. Delete the unread `[models.single_model_policy]` table. Leave the `GOOSE_MODEL` env override in `resolve_model_for_task` unchanged.</chosen>
+      <reason>The user chose stage 4. No Python code reads `single_model_policy` (grep `single_model` in src/ finds only unrelated names), so the pin is in practice the fleet-card values. Both target models are already allowlisted. The env override is a deliberate operator override.</reason>
+      <rejected name="A config switch between Clef and keyword assessors">Two live paths. Breaks HC-5.</rejected>
+      <rejected name="Remove the GOOSE_MODEL override">Changes operator behaviour that the user did not ask to change.</rejected>
+    </decision>
+    <decision id="DEC-9" topic="tool shortlist (stage 3)">
+      <chosen>A new MCP tool `suggest_tools(query: str, k: int = 5)` in mcp_utility_server.py. It returns the top-k tools by Clef probability plus the pinned tools in `[router.tool_shortlist] pinned`. It never removes a tool from any client.</chosen>
+      <reason>Shortlisting gives the measured accuracy gains in the research. Goose cannot yet hide MCP tools, so hiding would need a front-end change that is out of scope.</reason>
+      <rejected name="Filter the tool list server-side">Silent misroutes when the shortlist misses, and no front-end support.</rejected>
+    </decision>
+  </decisions>
+
+  <routing_rule><![CDATA[
+route_by_clef ⇔ use_llm ∧ (mode = live) ∧ (kw_conf < τ_kw) ∧ clef_ok ∧ (clef_conf ≥ τ_clef)
+call_clef     ⇔ use_llm ∧ (kw_conf < τ_kw)
+route_by_kw   ⇔ ¬route_by_clef
+
+where:
+  route_by_clef = the response uses Clef's chosen workflow
+  call_clef     = Clef is called (shadow or live) and both results are logged
+  route_by_kw   = the response uses the keyword router's workflow
+  use_llm       = config.toml [router].use_llm is true
+  mode          = config.toml [router].mode, "shadow" or "live"
+  kw_conf       = RouteResult.confidence from route_query (router.py)
+  τ_kw          = router.ROUTING_THRESHOLD, set by RoutingProcess (default 0.6)
+  clef_ok       = ClefClient.decide returned a ClefDecision, not None
+  clef_conf     = ClefDecision.confidence for the chosen option
+  τ_clef        = config.toml [router].tau_clef, fitted in WP-8
+  ]]></routing_rule>
+
+  <!-- ================================================================== -->
+  <!-- STAGE 0                                                              -->
+  <!-- ================================================================== -->
+
+  <work_package id="WP-0" title="Preflight, baseline and live Clef probe" covers="stage 0" order="0">
+    <fact>These files have uncommitted changes on 2026-11-20: src/beagle/core/router.py, src/beagle/core/agent_spawner.py, src/beagle/infrastructure/mcp_utility_server.py, src/beagle/config/registry.py. They belong to the 2026-11-11 audit remediation, which is not committed.</fact>
+    <instruction>Run the dirty-file check below. If it prints any path, STOP and tell the user to commit or stash that work first. Do not commit it yourself.</instruction>
+    <instruction>Record the baseline: the router test file result and the whole-suite pass and fail counts.</instruction>
+    <instruction>Probe Clef once with model "clef". If the HTTP status is not 200, probe once with "clef:cloud". Record which string returns 200. If neither does, STOP.</instruction>
+    <instruction>Save the request and the response to tests/fixtures/clef/systemone_choice.json as {"model_string": ..., "request": ..., "status": ..., "response": ...}. The request contains no key. Check that the response has a chosen option, per-option probabilities and a confidence, and write down the exact JSON paths of those three fields. If any is missing, STOP and paste the response.</instruction>
+    <instruction>Report whether GOOSE_MODEL is set in the Beagle MCP server process. Print the variable name and yes/no only.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+git status --porcelain -- src/beagle/core/router.py src/beagle/core/agent_spawner.py \
+  src/beagle/infrastructure/mcp_utility_server.py src/beagle/config/registry.py \
+  src/beagle/bridges/llm_direct.py src/beagle/meta/builtin.py src/beagle/ai/ \
+  src/beagle/config/model_routing.py src/beagle/core/nodes.py src/beagle/core/graph.py \
+  src/beagle/config/agent_config.py src/beagle/config/model_resolver.py
+# Expected: no output. Any output => STOP.
+git -C /home/server/.config/beagle status --porcelain
+# Expected: no output. Any output => STOP.
+
+.venv/bin/python -m pytest tests/test_router.py -q 2>&1 | tail -3
+.venv/bin/python -m pytest -q -p no:randomly 2>&1 | tail -3   # about 10 minutes
+
+mkdir -p tests/fixtures/clef
+.venv/bin/python - <<'PY'
+import json, httpx
+from beagle.secrets_loader import load_secret
+key = load_secret("OLLAMA_CLOUD_API_KEY")
+print("has_key", bool(key))
+req = {
+  "state": "User request: find every function that calls load_secret",
+  "questions": {"workflow": {"type": "choice",
+    "instructions": "Which workflow should handle this request?",
+    "criteria": {"research": "Research a topic", "develop": "Write or change code",
+                 "audit": "Review code for defects", "verify": "Run lint and tests"}}},
+}
+for model in ("clef", "clef:cloud"):
+    body = {"model": model, **req}
+    r = httpx.post("https://ollama.com/v1/systemone", json=body, timeout=30.0,
+                   headers={"Authorization": f"Bearer {key}"})
+    print(model, r.status_code)
+    if r.status_code == 200:
+        out = {"model_string": model, "request": body, "status": 200, "response": r.json()}
+        json.dump(out, open("tests/fixtures/clef/systemone_choice.json", "w"), indent=2)
+        print(json.dumps(r.json(), indent=2)[:2000])
+        break
+    print(r.text[:500])
+PY
+
+for p in $(pgrep -f mcp_beagle_server); do
+  ps -p "$p" -o pid=,comm=
+  tr '\0' '\n' < /proc/$p/environ | grep -c '^GOOSE_MODEL=' | sed 's/^/GOOSE_MODEL_set_count=/'
+done
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-0.1">Both dirty-file checks print nothing.</criterion>
+      <criterion id="AC-0.2">One model string returns 200 and the fixture file exists with no key in it: `grep -c Bearer tests/fixtures/clef/systemone_choice.json` prints 0.</criterion>
+      <criterion id="AC-0.3">Your report states the JSON paths of the chosen option, the probabilities and the confidence. WP-6 uses these exact paths.</criterion>
+    </acceptance>
+    <stop_condition>STOP on a dirty file, on no 200 response, or on a response that does not have the three fields.</stop_condition>
+    <commit_message>test(clef): record live /v1/systemone choice fixture (WP-0)</commit_message>
+  </work_package>
+
+  <work_package id="WP-1" title="H2: DirectLLMClient gets its host from the provider registry" covers="H2" order="1">
+    <fact>`DirectLLMClient.DEFAULT_HOST = ""` in src/beagle/bridges/llm_direct.py. Check: `grep -n 'DEFAULT_HOST' src/beagle/bridges/llm_direct.py`.</fact>
+    <fact>`LLMClientRegistry.get` defaults `host=""` (src/beagle/bridges/llm_client_registry.py:127) and src/beagle/infrastructure/constraint_extractor.py:273 builds `DirectLLMClient(model=self.model)` with no host. So the client starts with an empty base_url.</fact>
+    <fact>Provider base_url is parsed at src/beagle/config/registry.py:125 and templated at :568. No Python code uses it for HTTP.</fact>
+    <fact>providers.toml line 27: `base_url = "https://ollama.com/api"`. The client appends `/v1/chat/completions`, so the base must be `https://ollama.com`.</fact>
+    <instruction>In ~/.config/beagle/beagle_inference_config/providers.toml, set `[providers.ollama_cloud] base_url = "https://ollama.com"` and change its comment to `# Ollama Cloud host; clients append /v1/... (OpenAI-compatible) or /v1/systemone`.</instruction>
+    <instruction>In llm_direct.py, delete `DEFAULT_HOST` and its comment block. In `__init__`, when `host` is empty, set `self.host = provider_host("ollama_cloud")`.</instruction>
+    <instruction>Add this function to src/beagle/config/registry.py, next to `get_provider`:</instruction>
+    <contract><![CDATA[
+def provider_host(name: str) -> str:
+    """Return the HTTP base URL for a provider, with no trailing slash.
+
+    Args:
+        name: Provider name as declared in providers.toml (e.g. "ollama_cloud").
+
+    Returns:
+        The provider's base_url with any trailing "/" removed.
+
+    Raises:
+        KeyError: if the provider is not declared or has an empty base_url.
+    """
+    prov = get_provider(name)
+    if prov is None or not prov.base_url:
+        raise KeyError(f"provider {name!r} has no base_url in providers.toml")
+    return prov.base_url.rstrip("/")
+    ]]></contract>
+    <instruction>Add tests/test_provider_host.py with 3 tests: (a) `provider_host("ollama_cloud") == "https://ollama.com"` against the real config; (b) `DirectLLMClient(model="m").host == "https://ollama.com"`; (c) `provider_host("nope")` raises KeyError. Test (b) must fail on the old code. Prove it with `git stash` on llm_direct.py only, run, then `git stash pop`.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python -m pytest tests/test_provider_host.py tests/ -q -k "llm_direct or llm_client or provider_host" 2>&1 | tail -3
+qup check src/beagle/bridges/llm_direct.py src/beagle/config/registry.py tests/test_provider_host.py
+grep -rn 'DEFAULT_HOST' src/beagle/bridges/
+# Expected: no output.
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-1.1">The 3 new tests pass. Test (b) failed before the change, and you pasted that failure.</criterion>
+      <criterion id="AC-1.2">qup check exits 0.</criterion>
+    </acceptance>
+    <stop_condition>STOP if any existing llm_direct or llm_client test fails after the change.</stop_condition>
+    <commit_message>fix(bridges): resolve DirectLLMClient host from providers.toml (H2)</commit_message>
+    <secondary_commit_message>fix(providers): ollama_cloud base_url is the host, not /api (H2)</secondary_commit_message>
+  </work_package>
+
+  <work_package id="WP-2" title="H1: the goose --model flag uses the resolved model" covers="H1" order="2">
+    <fact>src/beagle/core/agent_spawner.py:562-567 resolves `goose_model` and writes it to `env["GOOSE_MODEL"]`. Lines 595-605 build `--provider` from `os.environ.get("GOOSE_PROVIDER", "ollama_cloud")` and `--model` from `os.environ.get("GOOSE_MODEL", "minimax-m3:cloud")`. Check: `grep -n 'goose_model_env\|minimax-m3:cloud\|goose_provider' src/beagle/core/agent_spawner.py`.</fact>
+    <instruction>Delete the `goose_model_env` variable. Pass `goose_model` to `--model`.</instruction>
+    <instruction>Replace the `goose_provider` line with `goose_provider = resolve_provider()`, imported from `beagle.config.model_resolver`, and write `env["GOOSE_PROVIDER"] = goose_provider`.</instruction>
+    <instruction>Add a test to tests/test_agent_spawner_argv.py. Patch `asyncio.create_subprocess_exec` to capture argv, patch `resolve_model` to return "deepseek-v4-pro:0813-cloud", and set `GOOSE_MODEL=minimax-m3:cloud` in the parent env with monkeypatch. Assert that the argv value after `--model` is "deepseek-v4-pro:0813-cloud". Show that it fails on the old code (stash, run, pop).</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python -m pytest tests/test_agent_spawner_argv.py -q 2>&1 | tail -3
+.venv/bin/python -m pytest tests/ -q -k "spawn" 2>&1 | tail -3
+qup check src/beagle/core/agent_spawner.py tests/test_agent_spawner_argv.py
+grep -n 'minimax-m3:cloud\|goose_model_env' src/beagle/core/agent_spawner.py
+# Expected: no output.
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-2.1">The new test passes, and it failed before the change.</criterion>
+      <criterion id="AC-2.2">All tests matching "spawn" pass. qup check exits 0.</criterion>
+    </acceptance>
+    <stop_condition>STOP if `resolve_provider` does not exist in model_resolver.py (check with grep first).</stop_condition>
+    <commit_message>fix(spawner): pass the resolved model to goose --model (H1)</commit_message>
+  </work_package>
+
+  <work_package id="WP-3" title="Delete the dead Instructor routing path and stale docstrings" covers="DEC-2, DEC-3" order="3">
+    <fact>`grep -rn 'route_query_llm\|classify_query\|decompose_task\|validate_output\|structured_output\|get_instructor_client' src tests --include=*.py` finds only router.py:592,601,605 and structured_output.py itself.</fact>
+    <instruction>Run the grep. If it finds anything else, STOP.</instruction>
+    <instruction>Delete `route_query_llm` from router.py. Delete src/beagle/ai/structured_output.py. If src/beagle/ai/ then holds only `__init__.py`, and `__init__.py` exports nothing, delete the package. Otherwise remove only the deleted names from `__init__.py`.</instruction>
+    <instruction>In ~/.config/beagle/beagle_core_config/config.toml `[router]`, delete the `llm_model` line and the comment block above `use_llm` that mentions gpt-4-0125-preview. Replace it with: `# Clef routing (plans/clef-routing-2026-11-20.xml). Model: fleet-card role "router".`</instruction>
+    <instruction>In src/beagle/config/agent_config.py:12-15 and src/beagle/config/model_resolver.py:10-22, replace every "config.toml [model_presets]" with "the active fleet card [presets.*]". Change only the docstring text.</instruction>
+    <instruction>If pyproject.toml lists `instructor` as a dependency and nothing else imports it (`grep -rn 'import instructor' src`), remove it from pyproject.toml.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+grep -rn 'route_query_llm\|classify_query\|structured_output\|get_instructor_client\|model_presets' src tests --include=*.py
+# Expected: no output.
+grep -n 'llm_model' /home/server/.config/beagle/beagle_core_config/config.toml
+# Expected: no output.
+.venv/bin/python -m pytest tests/test_router.py -q 2>&1 | tail -3
+qup check src/beagle/core/router.py src/beagle/config/agent_config.py src/beagle/config/model_resolver.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-3.1">Both greps print nothing. test_router.py has the same pass count as the WP-0 baseline.</criterion>
+    </acceptance>
+    <stop_condition>STOP if the first grep finds a caller.</stop_condition>
+    <commit_message>refactor(router): delete the dead Instructor/OpenAI routing path (DEC-2)</commit_message>
+  </work_package>
+
+  <work_package id="WP-4" title="Routing decision log and a live τ_kw" covers="stage 0" order="4">
+    <fact>`RoutingProcess._apply` is a no-op (src/beagle/meta/builtin.py:108-140). It is registered at builtin.py:180.</fact>
+    <fact>The MCP tool `route_query_to_workflow` calls `route_query(query)` at src/beagle/infrastructure/mcp_utility_server.py:452 and logs nothing about the decision.</fact>
+    <instruction>In router.py, add `ROUTING_THRESHOLD: float = 0.6` at module level, with the comment `# τ_kw. Set at runtime by meta.builtin.RoutingProcess.`</instruction>
+    <instruction>Make `RoutingProcess._apply` set it: `if knob == "confidence_threshold": router.ROUTING_THRESHOLD = float(value)`. Rename the parameters from `_knob, _value` to `knob, value` and update the docstring. Also set it once in `__init__`.</instruction>
+    <instruction>Add `[router] decision_log = "~/.local/state/beagle/routing/decisions.jsonl"` to config.toml.</instruction>
+    <instruction>Create src/beagle/core/routing_log.py with exactly this contract:</instruction>
+    <contract><![CDATA[
+@dataclass(frozen=True)
+class RoutingDecision:
+    ts_utc: str              # datetime.now(timezone.utc).isoformat()
+    query_sha256: str        # hashlib.sha256(query.encode()).hexdigest() — full, never truncated
+    query: str               # the raw query; the log is local and private
+    kw_workflow: str
+    kw_confidence: float
+    clef_workflow: str | None
+    clef_confidence: float | None
+    clef_latency_s: float | None   # time.monotonic() delta
+    mode: str                # "off" | "shadow" | "live"
+    final_workflow: str
+
+def log_decision(decision: RoutingDecision) -> None:
+    """Append one JSON line to the [router].decision_log path.
+
+    Creates the parent directory. Expands "~". Writes with one write() call
+    on a file opened in "a" mode, so each line is complete.
+    Raises OSError on a write failure; the caller records the metric and re-raises.
+    """
+    ]]></contract>
+    <instruction>Read the path from config through the existing config loader (`get_config()` or the same loader that router code already uses). Do not hardcode the path in Python.</instruction>
+    <instruction>In route_query_to_workflow, log one RoutingDecision per call with mode "off" and the Clef fields set to None. WP-7 fills them in.</instruction>
+    <instruction>Add tests/test_routing_log.py: (a) `_apply("confidence_threshold", 0.42)` sets `router.ROUTING_THRESHOLD == 0.42`; (b) log_decision writes one parseable JSON line to a tmp_path set through monkeypatch; (c) query_sha256 has 64 characters.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python -m pytest tests/test_routing_log.py tests/test_router.py -q 2>&1 | tail -3
+qup check src/beagle/core/routing_log.py src/beagle/core/router.py src/beagle/meta/builtin.py \
+  src/beagle/infrastructure/mcp_utility_server.py tests/test_routing_log.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-4.1">All tests pass. qup check exits 0.</criterion>
+    </acceptance>
+    <stop_condition>STOP if config access in router.py would create an import cycle (an ImportError at test collection).</stop_condition>
+    <commit_message>feat(router): per-decision JSONL log and a live confidence_threshold knob</commit_message>
+  </work_package>
+
+  <work_package id="WP-5" title="Labelled eval sets and the evaluation harness" covers="stage 0" order="5">
+    <fact>On 2026-11-20 there are 12 workflow YAML files in ~/.config/beagle/coding_agent_config/metaprompts/: audit, build, db-migration, deep-planning, develop, devops, incident, research, security, self_evolve, self-improvement, verify. The label set is the router's own list: `.venv/bin/python -c "from beagle.core import router; router._merge_ondisk_workflows(); print(sorted(router.WORKFLOW_PATTERNS))"`. Use that output, not this sentence.</fact>
+    <instruction>Create tests/fixtures/routing_eval/workflows.jsonl. Each line is {"query": str, "label": str, "slice": "core"|"no_match"|"confusable", "source": "generated"}. Write 30 "core" queries per workflow, using each YAML's description and phases. Write 30 "no_match" queries that are off-topic for every workflow, with label "research" (the defined default). Write 60 "confusable" queries, 10 for each pair: audit/security, audit/verify, develop/build, incident/devops, deep-planning/research, self_evolve/self-improvement.</instruction>
+    <instruction>Write the queries the way a developer types a request: short, imperative, sometimes with a file name. Do not copy keywords from WORKFLOW_PATTERNS into more than half of a workflow's queries, or the set will flatter the keyword router.</instruction>
+    <instruction>Create tests/fixtures/routing_eval/tools.jsonl: 10 queries per MCP tool, label = the tool name, plus 30 queries with label "none". Get the tool list from `mcp__beagle__plugin_status` or from the `@mcp.tool()` names in mcp_utility_server.py and mcp_rag_server.py.</instruction>
+    <instruction>Create scripts/eval_routing.py with this CLI and output:</instruction>
+    <contract><![CDATA[
+usage: eval_routing.py workflows [--with-clef] [--out results.json]
+       eval_routing.py tools --k 5
+
+workflows: for each row, run route_query(); with --with-clef also run the
+  Clef choice (WP-7 helper). Print per slice: n, keyword top-1, clef top-1,
+  keyword+clef (routing_rule applied with τ_clef from config) top-1.
+  Print a confusion matrix for the keyword router. Print an exact McNemar
+  test (two-sided, binomial on the discordant pairs, math.comb only — no
+  scipy) between keyword and keyword+clef. Write per-row results to --out.
+tools: for each row, call suggest_tools(query, k); print Recall@k overall
+  and on the "none" slice (where a correct result is an empty Clef top-k
+  above τ_clef).
+Exit 0 always on a successful run; exit 2 on a missing fixture.
+    ]]></contract>
+    <instruction>In this package, implement only the keyword part of "workflows" and run it. The --with-clef and tools parts raise `SystemExit("needs WP-7")` / `SystemExit("needs WP-9")` until those packages replace them.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+wc -l tests/fixtures/routing_eval/workflows.jsonl tests/fixtures/routing_eval/tools.jsonl
+.venv/bin/python scripts/eval_routing.py workflows --out /tmp/claude-1000/eval_kw.json
+qup check scripts/eval_routing.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-5.1">workflows.jsonl has 30 × (number of workflows) + 90 lines. Every line parses and every label is a workflow name.</criterion>
+      <criterion id="AC-5.2">The keyword baseline prints. Paste it in full. It is the stage-0 baseline.</criterion>
+    </acceptance>
+    <stop_condition>STOP if any label is not an existing workflow or tool name.</stop_condition>
+    <commit_message>test(router): labelled routing eval sets and keyword baseline harness</commit_message>
+  </work_package>
+
+  <!-- ================================================================== -->
+  <!-- STAGE 1                                                              -->
+  <!-- ================================================================== -->
+
+  <work_package id="WP-6" title="ClefClient and the router preset" covers="stage 1, DEC-4, DEC-5" order="6">
+    <fact>WP-0 recorded the working model string and the JSON paths of the chosen option, probabilities and confidence. Use them. Do not guess field names.</fact>
+    <instruction>Add to ~/.config/beagle/beagle_inference_config/inference/fleet_ollama_cloud.toml, after `[presets.cheap]`: `[presets.router]` with `primary = { provider = "ollama_cloud", model = "&lt;WP-0 model string&gt;" }` and `description = "Clef decision model — workflow routing, tool shortlist, complexity"`. No fallbacks. A Clef failure falls back to the keyword router, not to another model.</instruction>
+    <instruction>Add the WP-0 model string to `[providers.ollama_cloud.allowed_models]` in providers.toml and to `[models.allowed]` in config.toml.</instruction>
+    <instruction>Create src/beagle/bridges/clef_client.py with exactly this public contract:</instruction>
+    <contract><![CDATA[
+@dataclass(frozen=True)
+class ClefChoice:
+    name: str                       # question key, e.g. "workflow"
+    instructions: str
+    options: dict[str, str]         # option id -> one-line description (2..255 items)
+
+@dataclass(frozen=True)
+class ClefScore:
+    name: str
+    instructions: str
+    levels: list[str]               # ordered, 2..10 items
+
+@dataclass(frozen=True)
+class ClefDecision:
+    chosen: str                     # option id or level name
+    probabilities: dict[str, float]
+    confidence: float
+    latency_s: float                # time.monotonic() delta
+    model: str
+
+class ClefClient:
+    TIMEOUT_S: Final = 30.0
+    MAX_CONCURRENCY: Final = 3
+
+    def __init__(self, model: str | None = None) -> None:
+        """model defaults to registry.resolve_model("router");
+        host is registry.provider_host("ollama_cloud")."""
+
+    async def decide(self, state: str, question: ClefChoice | ClefScore) -> ClefDecision | None:
+        """POST {host}/v1/systemone. Bearer key from load_secret("OLLAMA_CLOUD_API_KEY").
+        Guarded by a module-level asyncio.Semaphore(MAX_CONCURRENCY).
+        On 429/502: sleep random.uniform(1.0, 2.0) and retry exactly once.
+        Returns None on any other non-200, a second failure, a timeout,
+        an input over 65,536 tokens (HTTP 400), or a response missing a field.
+        Logs the failure reason at WARNING with the model and status; never the key."""
+
+    def decide_sync(self, state: str, question: ClefChoice | ClefScore) -> ClefDecision | None:
+        """Same contract, using transports.active().sync_client and threading.BoundedSemaphore(3)."""
+    ]]></contract>
+    <instruction>Build the HTTP clients only with `beagle.core.transports.active().async_client(...)` / `.sync_client(...)`, with `timeout=ClefClient.TIMEOUT_S`. Do not import httpx directly in this module.</instruction>
+    <instruction>Record cost: after a 200, call the existing cost tracker the way `tracked_llm_call` in llm_client_registry.py does, if the response has a token count. If it has none, record the latency metric only with `record_metric("clef_decide", latency, success=True)`.</instruction>
+    <instruction>Add tests/test_clef_client.py, using the WP-0 fixture and a fake transport: (a) a 200 parses to the fixture's chosen option; (b) a 429 then a 200 returns a decision, with exactly 2 calls; (c) a 429 then a 429 returns None, with exactly 2 calls; (d) a 500 returns None after 1 call; (e) a timeout returns None; (f) the request body has the model string and no "Authorization" text; (g) sync and async give the same decision.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python -m pytest tests/test_clef_client.py -q 2>&1 | tail -3
+qup check src/beagle/bridges/clef_client.py tests/test_clef_client.py
+.venv/bin/python -c "from beagle.config import registry; registry.reload_registry(); print(registry.resolve_model('router'))"
+# Expected: the WP-0 model string.
+.venv/bin/python - <<'PY'
+import asyncio
+from beagle.bridges.clef_client import ClefClient, ClefChoice
+q = ClefChoice("workflow", "Which workflow should handle this request?",
+               {"research": "Research a topic", "develop": "Write or change code"})
+print(asyncio.run(ClefClient().decide("add a --dry-run flag to the build CLI", q)))
+PY
+# Expected: a ClefDecision with chosen='develop'.
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-6.1">The 7 unit tests pass. qup check exits 0.</criterion>
+      <criterion id="AC-6.2">resolve_model('router') prints the WP-0 model string. The live call returns a ClefDecision.</criterion>
+    </acceptance>
+    <stop_condition>STOP if the model allowlist rejects the router model, or the live call returns None.</stop_condition>
+    <commit_message>feat(bridges): ClefClient for Ollama Cloud /v1/systemone decisions</commit_message>
+    <secondary_commit_message>feat(fleet): add router preset (Clef) and allowlist it</secondary_commit_message>
+  </work_package>
+
+  <work_package id="WP-7" title="Shadow mode on low-confidence routes" covers="stage 1" order="7">
+    <instruction>Add `route_query_clef(query: str, kw: RouteResult) -> tuple[ClefDecision | None, str]` to router.py. It builds one ClefChoice named "workflow" over all keys of WORKFLOW_PATTERNS, after `_merge_ondisk_workflows()`, with each option's text = `config["description"]`, trimmed to 200 characters. It returns the decision and the mode string. The state is the raw query.</instruction>
+    <instruction>Make the decision exactly as the routing_rule block says. In this package `mode` is "shadow", so the final workflow is always the keyword one.</instruction>
+    <instruction>In route_query_to_workflow, call it only when `call_clef` is true. Log a RoutingDecision with the Clef fields filled. Add `"clef": {"workflow": ..., "confidence": ...}` to the JSON response only when Clef ran, so the caller can see the second opinion.</instruction>
+    <instruction>In config.toml `[router]`, set `use_llm = true` and add `mode = "shadow"` and `tau_clef = 0.0` (WP-8 fits the real value).</instruction>
+    <instruction>Replace the `SystemExit("needs WP-7")` in eval_routing.py with the real Clef part. Run it.</instruction>
+    <instruction>Add tests to tests/test_router.py with a fake ClefClient: (a) kw_conf ≥ τ_kw means Clef is not called; (b) kw_conf &lt; τ_kw in shadow mode means Clef is called, the keyword workflow is returned and the log line has both results; (c) Clef returns None, so the keyword workflow is returned and clef_workflow is null in the log.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python -m pytest tests/test_router.py tests/test_routing_log.py -q 2>&1 | tail -3
+.venv/bin/python scripts/eval_routing.py workflows --with-clef --out /tmp/claude-1000/eval_shadow.json
+tail -n 2 ~/.local/state/beagle/routing/decisions.jsonl | cut -c1-300
+qup check src/beagle/core/router.py src/beagle/infrastructure/mcp_utility_server.py scripts/eval_routing.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-7.1">Tests pass. The eval prints keyword, Clef and keyword+Clef columns per slice. Paste the table in full.</criterion>
+    </acceptance>
+    <stop_condition>STOP if Clef returns None on more than 5% of eval rows. Paste the WARNING lines.</stop_condition>
+    <commit_message>feat(router): run Clef in shadow mode on low-confidence routes</commit_message>
+  </work_package>
+
+  <!-- ================================================================== -->
+  <!-- STAGE 2                                                              -->
+  <!-- ================================================================== -->
+
+  <work_package id="WP-8" title="Calibrate τ_clef and enable live mode if it earns it" covers="stage 2, DEC-6, DEC-7" order="8">
+    <instruction>Create scripts/calibrate_router.py. Input: the --out file from the WP-7 eval run. Use only rows where kw_confidence &lt; τ_kw and Clef returned a decision. Sort the candidate thresholds {0.0, 0.05, ..., 0.95}. For each, compute the accuracy of the routing_rule result on those rows. Print a reliability table of Clef-confidence buckets (width 0.1) against observed accuracy. Choose the lowest threshold whose accuracy on the low-confidence rows is the maximum (ties go to the lower threshold). Print it.</instruction>
+    <instruction>Write the chosen value to `[router] tau_clef` in config.toml.</instruction>
+    <instruction>Re-run eval_routing.py workflows --with-clef. The live rule, as a logic block:</instruction>
+    <live_rule><![CDATA[
+go_live ⇔ (p_mcnemar < 0.05) ∧ (acc_combined_low > acc_kw_low) ∧ (acc_combined_high ≥ acc_kw_high)
+
+where:
+  go_live           = set [router].mode = "live"
+  p_mcnemar         = exact two-sided McNemar p value, keyword vs keyword+clef, all rows
+  acc_combined_low  = keyword+clef top-1 accuracy on rows with kw_conf < τ_kw
+  acc_kw_low        = keyword top-1 accuracy on the same rows
+  acc_combined_high = keyword+clef top-1 accuracy on rows with kw_conf ≥ τ_kw
+  acc_kw_high       = keyword top-1 accuracy on the same rows
+    ]]></live_rule>
+    <instruction>If go_live is true, set `mode = "live"`. If it is false, leave `mode = "shadow"` and report the numbers. Do not change any threshold to make go_live true.</instruction>
+    <instruction>Add a test to tests/test_router.py: in live mode with clef_conf ≥ τ_clef, the Clef workflow is returned. With clef_conf &lt; τ_clef, the keyword workflow is returned.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python scripts/calibrate_router.py /tmp/claude-1000/eval_shadow.json
+.venv/bin/python scripts/eval_routing.py workflows --with-clef --out /tmp/claude-1000/eval_live.json
+.venv/bin/python -m pytest tests/test_router.py -q 2>&1 | tail -3
+grep -n '^mode\|^tau_clef\|^use_llm' /home/server/.config/beagle/beagle_core_config/config.toml
+qup check scripts/calibrate_router.py src/beagle/core/router.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-8.1">The reliability table, the chosen τ_clef, the McNemar p value and the go_live result are pasted.</criterion>
+      <criterion id="AC-8.2">config.toml mode matches go_live.</criterion>
+    </acceptance>
+    <stop_condition>STOP if you find yourself editing eval rows or thresholds after you see the result.</stop_condition>
+    <commit_message>feat(router): calibrate tau_clef on the labelled set; live mode gated by McNemar</commit_message>
+  </work_package>
+
+  <!-- ================================================================== -->
+  <!-- STAGE 3                                                              -->
+  <!-- ================================================================== -->
+
+  <work_package id="WP-9" title="suggest_tools shortlist MCP tool" covers="stage 3, DEC-9" order="9">
+    <instruction>In mcp_utility_server.py, add `@mcp.tool() async def suggest_tools(query: str, k: int = 5) -> str`. Clamp k to 1..20. Build the option list from the live registered tool names of the unified beagle server, with each description's first sentence, trimmed to 200 characters, as the option text. Do not include suggest_tools itself. Use one ClefChoice named "tool". Return JSON {"tools": [top-k ids by probability], "probabilities": {...}, "pinned": [...], "source": "clef" | "unavailable"}.</instruction>
+    <instruction>If Clef returns None, return `{"tools": [], "pinned": [...], "source": "unavailable"}`. Never return a guessed list.</instruction>
+    <instruction>Add `[router.tool_shortlist] pinned = ["rag_search", "code_search", "code_context"]` to config.toml and read it from there.</instruction>
+    <instruction>Follow the existing tool pattern in the same file: `_check_mcp_rate_limit()`, `set_correlation_id()`, `time.monotonic()` timing, and `record_metric`.</instruction>
+    <instruction>Replace the `SystemExit("needs WP-9")` in eval_routing.py and run the tools eval.</instruction>
+    <instruction>Add tests/test_suggest_tools.py with a fake ClefClient: (a) top-k ordering by probability; (b) k clamping; (c) the Clef-unavailable shape; (d) the option text is at most 200 characters.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+.venv/bin/python -m pytest tests/test_suggest_tools.py tests/test_mcp_utility_server.py -q 2>&1 | tail -3
+.venv/bin/python scripts/eval_routing.py tools --k 5
+qup check src/beagle/infrastructure/mcp_utility_server.py tests/test_suggest_tools.py scripts/eval_routing.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-9.1">Tests pass. Recall@5 is printed and pasted.</criterion>
+      <criterion id="AC-9.2">Recall@5 ≥ 0.90. If it is lower, keep the tool (it never hides anything), but report the figure and the 10 worst misses. Do not tune descriptions in this package.</criterion>
+    </acceptance>
+    <stop_condition>STOP if the tool count of the server cannot be read at runtime without importing every plugin.</stop_condition>
+    <commit_message>feat(mcp): suggest_tools — Clef tool shortlist that never hides tools</commit_message>
+  </work_package>
+
+  <!-- ================================================================== -->
+  <!-- STAGE 4                                                              -->
+  <!-- ================================================================== -->
+
+  <work_package id="WP-10" title="Clef complexity assessment and relax the single-model pin" covers="stage 4, DEC-8" order="10">
+    <fact>`assess_task_complexity` (keyword) is in src/beagle/config/model_routing.py:111. It is re-exported by src/beagle/config/config.py:57,158 and called at src/beagle/core/nodes.py:386 (inside `async def execute_goose_node`, nodes.py:250) and src/beagle/core/graph.py:766.</fact>
+    <fact>`resolve_model_for_task` (model_routing.py:144-200) maps "trivial" to `registry.resolve_model("cheap")` and "complex" to the upgrade preset. It returns `GOOSE_MODEL` from the env first.</fact>
+    <instruction>Add to model_routing.py:</instruction>
+    <contract><![CDATA[
+COMPLEXITY_LEVELS: Final = ("trivial", "simple", "normal", "complex")
+
+async def assess_complexity(query: str) -> str:
+    """Return one of COMPLEXITY_LEVELS.
+
+    Primary: one ClefScore named "complexity" with levels COMPLEXITY_LEVELS.
+    Backstop: assess_task_complexity(query) when Clef returns None.
+    Logs which path answered at DEBUG.
+    """
+
+def assess_complexity_sync(query: str) -> str:
+    """Same contract, via ClefClient.decide_sync."""
+    ]]></contract>
+    <instruction>At nodes.py:386 use `complexity = await assess_complexity(...)`. At graph.py, find the enclosing function with `awk 'NR&lt;=766 &amp;&amp; /^(async )?def |^    (async )?def /{l=NR": "$0} END{print l}' src/beagle/core/graph.py`. If it is `async def`, use `await assess_complexity`. Otherwise use `assess_complexity_sync`. Change the import at graph.py:764 to match.</instruction>
+    <instruction>In resolve_model_for_task, handle "simple" the same as "normal". Today "simple" falls through to the normal branch. Make that explicit with `if complexity in ("normal", "simple")`.</instruction>
+    <instruction>In ~/.config/beagle/beagle_inference_config/inference/fleet_ollama_cloud.toml: set `[presets.cheap]` primary model to "gemma4:31b" and `[presets.reasoning]` primary model to "deepseek-v4-pro:0813-cloud". Change nothing else.</instruction>
+    <instruction>In ~/.config/beagle/beagle_core_config/config.toml, delete the whole `[models.single_model_policy]` table (the `enabled`, `model` and `reason` keys).</instruction>
+    <instruction>Add tests/test_assess_complexity.py with a fake ClefClient: (a) Clef "complex" returns "complex"; (b) Clef None falls back to the keyword assessor; (c) the sync and async forms agree; (d) `resolve_model_for_task("x", complexity="trivial")` with GOOSE_MODEL unset returns "gemma4:31b" after `registry.reload_registry()`.</instruction>
+    <commands><![CDATA[
+cd /home/server/Projects/beagle
+grep -rn 'single_model_policy' /home/server/.config/beagle/beagle_core_config/config.toml src
+# Expected: no output.
+.venv/bin/python -m pytest tests/test_assess_complexity.py tests/test_executor_routing.py tests/test_learned_routing.py -q 2>&1 | tail -3
+qup check src/beagle/config/model_routing.py src/beagle/core/nodes.py src/beagle/core/graph.py tests/test_assess_complexity.py
+    ]]></commands>
+    <acceptance>
+      <criterion id="AC-10.1">Tests pass. The grep prints nothing. qup check exits 0.</criterion>
+    </acceptance>
+    <stop_condition>STOP if the allowlist rejects gemma4:31b or deepseek-v4-pro:0813-cloud.</stop_condition>
+    <commit_message>feat(routing): Clef complexity assessment for model-tier routing (stage 4)</commit_message>
+    <secondary_commit_message>feat(fleet): cheap=gemma4:31b, reasoning=deepseek-v4-pro; drop unread single_model_policy</secondary_commit_message>
+  </work_package>
+
+  <acceptance>
+    <criterion id="AC-F.1">Every package's acceptance criteria are met, with pasted output.</criterion>
+    <criterion id="AC-F.2">Whole suite: `.venv/bin/python -m pytest -q -p no:randomly` passes at least as many tests as the WP-0 baseline, and fails no test that passed at baseline.</criterion>
+    <criterion id="AC-F.3">`git log --oneline` shows one commit per package in each repo, and no commit contains a file outside its package (`git show --stat` per commit).</criterion>
+    <criterion id="AC-F.4">`grep -rn 'gpt-4o-mini\|AsyncOpenAI()\|minimax-m3:cloud' src` prints nothing.</criterion>
+  </acceptance>
+
+  <reporting>
+    <item>Commits made in each repo (hash and subject).</item>
+    <item>The Clef model string the probe found, and the response field paths.</item>
+    <item>Whether GOOSE_MODEL is set in the Beagle MCP process. If yes, say that stage-4 tier routing has no effect for calls made inside that process, because the env override wins.</item>
+    <item>The keyword baseline table (WP-5) and the keyword+Clef table (WP-8), with the McNemar p value.</item>
+    <item>τ_kw, τ_clef, and whether live mode was enabled.</item>
+    <item>suggest_tools Recall@5, and the 10 worst misses if it is below 0.90.</item>
+    <item>Whole-suite counts: baseline against final.</item>
+    <item>Follow-ups for the user: review the rows marked source="generated"; update the "49 tools" count in ~/.claude/CLAUDE.md (now 50); after a week of decision logs, re-run calibrate_router.py on logged traffic and compare cost per completed task.</item>
+  </reporting>
+
+  <closing_directive>Stop after the report. Do not push. Do not start any work that is not in a work package above.</closing_directive>
+</recipe>
