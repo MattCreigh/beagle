@@ -1,0 +1,450 @@
+{"query": "review the cost_tracker module for correctness problems", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "how healthy is the rag pipeline code, give me findings with evidence", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "look over src/beagle/bridges and list what is wrong", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "assess technical debt in the orchestrator", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "go through agent_spawner.py and report defects with line numbers", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "is the subprocess pool code any good? findings only, verified", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "find bugs in the context folding code without changing anything", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "evaluate the architecture of the MCP layer", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "inspect the config loader and report anything risky", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "code quality pass over cast_ingestion.py", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "which parts of the router are dead code", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "give me a defect report for the fault_recovery package", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "examine how errors are swallowed across the codebase", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "analyze the outbox for race conditions and report them", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "survey the test suite for tests that assert nothing", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "look for broad except clauses that hide failures", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "read through the beacon transport and tell me what is fragile", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "independent review of the last remediation commit", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "where does the code violate the explicit-timeout rule", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "report duplicated logic between the three sqlite stores", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "review the CLI commands for unreachable branches", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "check the plugin loader design for coupling problems", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "find places that compare paths with startswith", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "list every module with no tests and rank by risk", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "assess whether the event bus can leak memory", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "go file by file through src/beagle/meta and note defects", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "is the prompt cache implementation correct", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "critique the error handling in mcp_rag_server.py", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "look at the goose hooks and report anything that can hang", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "evaluate the consistency of logging across bridges", "label": "audit", "slice": "core", "source": "generated"}
+{"query": "build the feature described in plans/feature-x.xml", "label": "build", "slice": "core", "source": "generated"}
+{"query": "write the code for the new retry helper end to end", "label": "build", "slice": "core", "source": "generated"}
+{"query": "make the change in the recipe and repair the failing locations", "label": "build", "slice": "core", "source": "generated"}
+{"query": "implement this patch with surgical fixes where tests fail", "label": "build", "slice": "core", "source": "generated"}
+{"query": "turn the spec in docs/spec.md into working code", "label": "build", "slice": "core", "source": "generated"}
+{"query": "produce the module the plan asks for and verify each step", "label": "build", "slice": "core", "source": "generated"}
+{"query": "code up the parser described in the ticket", "label": "build", "slice": "core", "source": "generated"}
+{"query": "apply the diff from the design doc and fix whatever breaks", "label": "build", "slice": "core", "source": "generated"}
+{"query": "generate the CLI subcommand from the contract I wrote", "label": "build", "slice": "core", "source": "generated"}
+{"query": "write the data class and the loader from the schema", "label": "build", "slice": "core", "source": "generated"}
+{"query": "build it: a jsonl exporter for metrics", "label": "build", "slice": "core", "source": "generated"}
+{"query": "create the implementation for the interface in tool_pool.py", "label": "build", "slice": "core", "source": "generated"}
+{"query": "follow the plan and write all the code it lists", "label": "build", "slice": "core", "source": "generated"}
+{"query": "produce a working implementation of the cache eviction design", "label": "build", "slice": "core", "source": "generated"}
+{"query": "write the adapter class, then repair any call site it breaks", "label": "build", "slice": "core", "source": "generated"}
+{"query": "implement the remaining TODOs in sandbox.py", "label": "build", "slice": "core", "source": "generated"}
+{"query": "code the migration helper the plan describes", "label": "build", "slice": "core", "source": "generated"}
+{"query": "turn this pseudocode into a tested python module", "label": "build", "slice": "core", "source": "generated"}
+{"query": "build the webhook handler from the openapi snippet", "label": "build", "slice": "core", "source": "generated"}
+{"query": "write the converter from toml to the registry format", "label": "build", "slice": "core", "source": "generated"}
+{"query": "construct the new transport plugin from the template", "label": "build", "slice": "core", "source": "generated"}
+{"query": "do the coding for work package 3", "label": "build", "slice": "core", "source": "generated"}
+{"query": "write the code and fix compile errors until it runs", "label": "build", "slice": "core", "source": "generated"}
+{"query": "implement the function signatures in the stub file", "label": "build", "slice": "core", "source": "generated"}
+{"query": "build the small tool that dumps the fleet card as json", "label": "build", "slice": "core", "source": "generated"}
+{"query": "produce code for the rate limiter spec", "label": "build", "slice": "core", "source": "generated"}
+{"query": "carry out the implementation in the approved plan", "label": "build", "slice": "core", "source": "generated"}
+{"query": "write the glue between the router and the new client", "label": "build", "slice": "core", "source": "generated"}
+{"query": "build the exporter and repair the tests it breaks", "label": "build", "slice": "core", "source": "generated"}
+{"query": "finish the half-written module in src/beagle/core/new.py", "label": "build", "slice": "core", "source": "generated"}
+{"query": "add a nullable column to the tasks table with a rollback", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "rename the user_id field in sqlite without losing data", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "move the dlq store from sqlite to postgres", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "write an alembic revision for the new index", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "change the primary key type on the events table", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "backfill the created_at values and make the column required", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "split the metrics store into two stores", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "drop the unused reconciliation columns safely", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "version the schema of the task store", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "convert the json blob column into real columns", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "add a foreign key between runs and nodes", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "prepare a reversible change for the outbox schema", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "upgrade the kuzu graph schema to add an edge type", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "make the tenant field part of a composite index", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "migrate stored timestamps from local time to UTC", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "write up and down scripts for the budget ledger", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "the task_store needs a new status enum value", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "copy rows from the legacy db file into the new one", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "how do I alter this relation without downtime", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "add a uniqueness constraint and clean duplicates first", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "shrink a text column to varchar(255) safely", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "rollback plan for last week's schema change", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "seed reference data in a repeatable step", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "merge two sqlite databases into one schema", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "rename a table and keep the old name working during deploy", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "test that the downgrade script restores the old layout", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "make the checkpoint store schema change idempotent", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "move the vector metadata into its own relation", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "add a soft delete flag to every record", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "change the encoding of the stored blobs and convert old rows", "label": "db-migration", "slice": "core", "source": "generated"}
+{"query": "work out a multi-phase approach for replacing the subprocess pool", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "think through how we would split beagle into two packages", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "lay out the steps to move off langgraph, with risks", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "I need a strategy for the 2.0 release", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "how should we sequence the config SSOT cleanup", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "propose a staged rollout for the new router, with a critique", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "map three different designs for the plugin system and pick one", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "outline the work for supporting a second inference provider", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "make a roadmap for the next quarter", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "draw up a phased plan to cut test runtime in half", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "what would a careful migration to async everywhere look like", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "devise the order of operations for retiring the old cli", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "plan the move of recipes from xml to the new schema", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "build a decision record for choosing a vector store", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "think hard about how to make ingestion incremental", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "give me a plan with milestones for the memory subsystem rewrite", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "challenge my proposal for the agent coordination layer", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "write an execution plan for the dependency upgrade", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "design the approach before we touch the orchestrator", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "how do we get from here to zero broad excepts, step by step", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "sequence the work to add tenancy to every store", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "create a phased plan for observability with exit criteria", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "what should the architecture be for remote execution", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "plan out the refactor of mcp_utility_server into smaller modules", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "prepare a plan and red-team it for the release process", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "how should we stage the removal of goose as a dependency", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "lay out alternatives for caching model responses", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "draft a long-range plan for the self-evolve loop", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "weigh options for replacing the event bus", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "plan the docs overhaul and order the chapters", "label": "deep-planning", "slice": "core", "source": "generated"}
+{"query": "add a --dry-run flag to the build command", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "create a new MCP tool that lists recent decisions", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "write a function that parses the fleet card", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "add support for a json output format to the report", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "new endpoint that returns the routing log", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "let users pass a timeout on the command line", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "list_agents should page its results", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "write a helper to redact secrets in logs", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "give the cli a --verbose option", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "add a feature that exports metrics to csv", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "make the tui show token usage per node", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "support yaml as well as toml for agent profiles", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "code_search should cache repeated lookups", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "implement retry with jitter in the http client", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "write a decorator that records latency", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "let the router accept a list of queries at once", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "add tenant ids to the cost tracker", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "create a command that prints the active fleet", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "add an option to skip the rag step", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "build a small health endpoint for the coordinator", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "write the code to stream workflow progress", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "add a config key for the max number of agents", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "new feature: notify on long running workflows", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "make search results include file line numbers", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "add an --output flag to the audit command", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "implement a plugin hook for pre-run checks", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "give estimate_workflow_cost a currency option", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "write a function to diff two fleet cards", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "sort the list_style_guides output by name", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "make the logger write json lines when asked", "label": "develop", "slice": "core", "source": "generated"}
+{"query": "set up a github actions job that runs the suite nightly", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "ship the new wheel to the /opt venv on the server", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "write a systemd unit for the coordinator", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "the docker image is too big, slim it down", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "add a release workflow that tags and builds", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "configure the ci runner to cache uv downloads", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "roll out version 1.5 to the host", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "write a compose file for redis and the mcp servers", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "automate the wheel build and install on merge", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "add a health probe to the container", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "set up log rotation for the beagle services", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "provision the tailscale node with terraform", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "write an ansible role for installing goose", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "make the pipeline fail when coverage drops", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "publish the package to the internal index", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "add dependabot for python dependencies", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "move secrets in ci to the vault", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "create a staging environment for the mcp servers", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "the deploy script is not idempotent, fix the pipeline", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "set resource limits on the docker containers", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "add a canary step before full rollout", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "schedule the ingest job with a cron in the container", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "build multi-arch images", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "write the k8s manifests for the rag server", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "add a smoke test stage after deploy", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "set up monitoring alerts for the services", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "pin the base image digests in the dockerfile", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "add a rollback job to the release pipeline", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "configure caching for pre-commit in ci", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "restart the services automatically after an upgrade", "label": "devops", "slice": "core", "source": "generated"}
+{"query": "the mcp server crashes on startup with a KeyError", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "workflows hang forever after the last upgrade", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "rag_search returns nothing since this morning", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "goose exits with code 137 halfway through", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "something is eating all the memory during ingest", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the coordinator stopped answering heartbeats", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "every call to ollama cloud fails with 410", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "tests started timing out on main", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the tui freezes when a node fails", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "users report wrong answers from the router", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the deploy went out and now nothing starts", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "kuzu says the database is locked", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "cost tracker reports negative spend", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "redis connection refused in production", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "an agent wrote to the wrong directory", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the server is at 100% cpu and I do not know why", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "ingest dies with a segfault on large repos", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "our nightly job silently produced no output", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the cli prints a traceback for every command", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "requests to the mcp tools time out after 30 seconds", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "budget limit tripped and blocked all workflows", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "hooks are firing twice per tool call", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the vault cannot be decrypted after the key rotation", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "sub-agents are all running on the wrong model", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the fold store grew to 40GB overnight", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "service keeps restarting in a loop", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "zombie goose processes are piling up", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "logs show permission denied on the recipes dir", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "the outbox stopped draining", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "find the root cause of last night's outage", "label": "incident", "slice": "core", "source": "generated"}
+{"query": "how does the context folding work", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what is the difference between the fleet cards", "label": "research", "slice": "core", "source": "generated"}
+{"query": "explain how plugins get mounted", "label": "research", "slice": "core", "source": "generated"}
+{"query": "where does the cost per token come from", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what papers exist on tool retrieval for agents", "label": "research", "slice": "core", "source": "generated"}
+{"query": "summarise how the beacon protocol works", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what options exist for embedding models on cpu", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how do other agent frameworks handle tool overload", "label": "research", "slice": "core", "source": "generated"}
+{"query": "tell me how the rag hybrid search ranks results", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what does the reflex arc decide", "label": "research", "slice": "core", "source": "generated"}
+{"query": "background on McNemar's test for paired classifiers", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how is the top-of-mind file generated", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what are the tradeoffs of kuzu versus neo4j", "label": "research", "slice": "core", "source": "generated"}
+{"query": "explain the subprocess pool lifecycle", "label": "research", "slice": "core", "source": "generated"}
+{"query": "which ollama cloud models support tool calling", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how do decision models like clef work", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what is in the style guides directory and why", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how do workflows choose agents", "label": "research", "slice": "core", "source": "generated"}
+{"query": "compare litellm and a hand-written client", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what is the current state of the art in llm routing", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how does the semantic firewall decide to block", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what does the self_evolve workflow actually do", "label": "research", "slice": "core", "source": "generated"}
+{"query": "look up how goose handles extensions", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what does the literature say about prompt caching", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how are secrets loaded at runtime", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what is the history of the router module", "label": "research", "slice": "core", "source": "generated"}
+{"query": "explain the tiered memory design", "label": "research", "slice": "core", "source": "generated"}
+{"query": "what are known issues with httpx connection pools", "label": "research", "slice": "core", "source": "generated"}
+{"query": "how is the qup gate structured", "label": "research", "slice": "core", "source": "generated"}
+{"query": "give me an overview of the configrender plugin", "label": "research", "slice": "core", "source": "generated"}
+{"query": "harden the mcp server against prompt injection in tool descriptions", "label": "security", "slice": "core", "source": "generated"}
+{"query": "make sure no secret ever reaches a log line", "label": "security", "slice": "core", "source": "generated"}
+{"query": "lock down the sandbox so it cannot reach the network", "label": "security", "slice": "core", "source": "generated"}
+{"query": "check the dependencies for known CVEs and patch them", "label": "security", "slice": "core", "source": "generated"}
+{"query": "apply least privilege to the service accounts", "label": "security", "slice": "core", "source": "generated"}
+{"query": "add input validation to every tool that takes a path", "label": "security", "slice": "core", "source": "generated"}
+{"query": "pen test the coordinator's channel api", "label": "security", "slice": "core", "source": "generated"}
+{"query": "close the symlink bypass in path containment", "label": "security", "slice": "core", "source": "generated"}
+{"query": "rotate and scope the api keys properly", "label": "security", "slice": "core", "source": "generated"}
+{"query": "make the vault files unreadable to other users", "label": "security", "slice": "core", "source": "generated"}
+{"query": "stop shell injection in the subprocess helpers", "label": "security", "slice": "core", "source": "generated"}
+{"query": "review our exposure if a recipe file is malicious", "label": "security", "slice": "core", "source": "generated"}
+{"query": "enforce bearer auth on any http transport", "label": "security", "slice": "core", "source": "generated"}
+{"query": "add rate limiting to stop abuse of the tools", "label": "security", "slice": "core", "source": "generated"}
+{"query": "make the containers run as non-root", "label": "security", "slice": "core", "source": "generated"}
+{"query": "check owasp top ten issues in the web ui", "label": "security", "slice": "core", "source": "generated"}
+{"query": "threat model the plugin loading path", "label": "security", "slice": "core", "source": "generated"}
+{"query": "ensure untrusted model output cannot run code", "label": "security", "slice": "core", "source": "generated"}
+{"query": "add signature checks for downloaded artifacts", "label": "security", "slice": "core", "source": "generated"}
+{"query": "audit file permissions under ~/.config/beagle", "label": "security", "slice": "core", "source": "generated"}
+{"query": "prevent ssrf through the web_research tool", "label": "security", "slice": "core", "source": "generated"}
+{"query": "harden the jailer config for firecracker", "label": "security", "slice": "core", "source": "generated"}
+{"query": "encrypt the routing log at rest", "label": "security", "slice": "core", "source": "generated"}
+{"query": "make the semantic firewall fail closed", "label": "security", "slice": "core", "source": "generated"}
+{"query": "block path traversal in file_discovery", "label": "security", "slice": "core", "source": "generated"}
+{"query": "add csp headers to the dashboard", "label": "security", "slice": "core", "source": "generated"}
+{"query": "verify tls certificates on every outbound call", "label": "security", "slice": "core", "source": "generated"}
+{"query": "compliance check against our security baseline", "label": "security", "slice": "core", "source": "generated"}
+{"query": "strip credentials from crash reports", "label": "security", "slice": "core", "source": "generated"}
+{"query": "limit what a sub-agent can write to disk", "label": "security", "slice": "core", "source": "generated"}
+{"query": "the beagle command runs the wrong version after install", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "improve how beagle routes its own queries", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle's shim points at a deleted venv", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "make beagle better at writing its own recipes", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "fix beagle's cli so --version is right", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "tune beagle's own prompts based on failures", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle install leaves a stale symlink in ~/.local/bin", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "upgrade beagle's own runtime config to the new schema", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "let beagle learn from its routing log", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle keeps loading the old agents.toml", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "make beagle's own test suite faster", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "improve beagle's doctrine rendering", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle mcp registration is pointing at the wrong python", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "teach beagle to detect its own config drift", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle version mismatch between /opt and the repo", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "make beagle propose fixes to its own failing tests", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "refine the beagle agents that keep misbehaving", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle's rag index of itself is stale, improve the refresh", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "improve the beagle shim error messages", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle should validate its own workflows on startup", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "make beagle's own cost reports more accurate", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle runtime config has two copies, consolidate them", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "improve beagle's handling of its own upgrade", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle picks the wrong recipes dir after a wheel install", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "auto-tune beagle's thresholds from telemetry", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "fix the beagle wrapper script for goose", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "make beagle report its own health better", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle meta knobs should persist across restarts", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "improve how beagle summarises its own runs", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "beagle's install skips the plugin registry, fix that", "label": "self-improvement", "slice": "core", "source": "generated"}
+{"query": "run the telemetry audit and apply small delta updates", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "upload the session memory after the run", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "evolve the playbook from this week's telemetry", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "do a self_evolve cycle", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "apply localized deltas to the doctrine from recent failures", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "curate the memory store and upload what is new", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "analyse telemetry and update the top of mind file", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "run the generator reflector curator loop once", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "prune stale bullets from the playbook using telemetry", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "evolve the agent recipes with delta edits only", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "push the learned lessons into long term memory", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "telemetry says folds are too big, adjust and record it", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "do the nightly evolution pass", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "reflect on the last ten runs and update memory", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "apply ace style delta updates from the logs", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "evolve the hints file from usage data", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "sync the memory upload after the telemetry review", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "run self evolution on the routing hints", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "record new lessons and evolve the guides", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "use telemetry to adjust the context thresholds and log the change", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "harvest insights from telemetry into memory", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "evolve from feedback: localized edits only", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "run the evolve loop on the agent profiles", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "audit telemetry and write the deltas", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "update memory from today's sessions", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "evolve the top-of-mind doctrine", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "apply the curator's deltas", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "do a telemetry-driven tune-up and upload memory", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "evolve with the latest metrics", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "close the loop: telemetry to deltas to memory", "label": "self_evolve", "slice": "core", "source": "generated"}
+{"query": "run the linters and tests on my changes", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "make sure the branch passes ci before I push", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "does this diff pass ruff and mypy", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "check my commit is green", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run pytest on the files I touched", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "gate check the new module", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "confirm nothing regressed after the refactor", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run qup on src/beagle/core", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "validate the changes in the working tree", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "is the suite still passing", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run pre-commit on everything", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "type check the bridges package", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run markdown style rules over the docs folder", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run the routing tests", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "check that the build passes", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "confirm the fix with the test file", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run the gate on the last commit", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "verify formatting is clean", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run the whole suite and report failures", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "check the yaml workflows are valid", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run markdownlint on the plans", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "make sure the new tests pass", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "smoke test the cli", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "validate my config change with the config tests", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run tup on the changed files", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "double check the patch compiles", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run security lint on the new code", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "confirm mypy is clean for the router", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "run the tests in random order to catch leaks", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "verify that coverage did not drop", "label": "verify", "slice": "core", "source": "generated"}
+{"query": "what is a good name for a cat", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "recommend a pasta recipe", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "who won the football last night", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "write me a birthday poem", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "how tall is mount kilimanjaro", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "translate good morning into italian", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "what time is it in tokyo", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "tell me a joke", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "suggest a holiday destination in may", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "what should I have for dinner", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "how do I tie a bowline knot", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "recommend a sci-fi novel", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "what is the capital of australia", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "help me plan a picnic", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "how many ounces in a pound", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "what is the weather like tomorrow", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "best way to learn the guitar", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "how long to boil an egg", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "say hello", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "thanks", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "ok", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "hmm", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "can you sing", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "favourite colour?", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "how are you today", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "recommend a podcast", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "explain the offside rule", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "what is a haiku", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "how far is the moon", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "pick a number between one and ten", "label": "research", "slice": "no_match", "source": "generated"}
+{"query": "review the auth code for design problems", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "find weaknesses attackers could use in the auth code", "label": "security", "slice": "confusable", "source": "generated"}
+{"query": "assess the code quality of the sandbox", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "harden the sandbox against escapes", "label": "security", "slice": "confusable", "source": "generated"}
+{"query": "report architectural issues in the tool layer", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "patch the cve in our yaml dependency", "label": "security", "slice": "confusable", "source": "generated"}
+{"query": "list defects in the secrets loader", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "make the secrets loader resistant to tampering", "label": "security", "slice": "confusable", "source": "generated"}
+{"query": "evaluate technical debt in the plugins", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "threat model the plugin system", "label": "security", "slice": "confusable", "source": "generated"}
+{"query": "review the router for bugs, report only", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "run the router tests", "label": "verify", "slice": "confusable", "source": "generated"}
+{"query": "analyze the test design for gaps", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "check the tests pass after my change", "label": "verify", "slice": "confusable", "source": "generated"}
+{"query": "assess whether the linter config is sensible", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "run the linter", "label": "verify", "slice": "confusable", "source": "generated"}
+{"query": "evaluate the quality of the ci checks", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "run the ci checks locally", "label": "verify", "slice": "confusable", "source": "generated"}
+{"query": "review the last commit for correctness", "label": "audit", "slice": "confusable", "source": "generated"}
+{"query": "confirm the last commit is green", "label": "verify", "slice": "confusable", "source": "generated"}
+{"query": "add a progress bar to the ingest command", "label": "develop", "slice": "confusable", "source": "generated"}
+{"query": "implement the plan in plans/ingest.xml and repair failures", "label": "build", "slice": "confusable", "source": "generated"}
+{"query": "create a new flag for the router", "label": "develop", "slice": "confusable", "source": "generated"}
+{"query": "write all the code the approved recipe lists", "label": "build", "slice": "confusable", "source": "generated"}
+{"query": "add a feature to export the graph", "label": "develop", "slice": "confusable", "source": "generated"}
+{"query": "turn this spec into code and fix what breaks", "label": "build", "slice": "confusable", "source": "generated"}
+{"query": "give the dashboard a dark mode", "label": "develop", "slice": "confusable", "source": "generated"}
+{"query": "build the module described in the design doc", "label": "build", "slice": "confusable", "source": "generated"}
+{"query": "add retries to the web_search tool", "label": "develop", "slice": "confusable", "source": "generated"}
+{"query": "carry out work package 2 of the plan", "label": "build", "slice": "confusable", "source": "generated"}
+{"query": "the deploy pipeline is failing on every run", "label": "incident", "slice": "confusable", "source": "generated"}
+{"query": "add a deploy step to the pipeline", "label": "devops", "slice": "confusable", "source": "generated"}
+{"query": "the container keeps getting oom killed", "label": "incident", "slice": "confusable", "source": "generated"}
+{"query": "set memory limits on the container", "label": "devops", "slice": "confusable", "source": "generated"}
+{"query": "production is down after the release", "label": "incident", "slice": "confusable", "source": "generated"}
+{"query": "automate the release", "label": "devops", "slice": "confusable", "source": "generated"}
+{"query": "the cron job stopped running", "label": "incident", "slice": "confusable", "source": "generated"}
+{"query": "schedule a cron job for ingest", "label": "devops", "slice": "confusable", "source": "generated"}
+{"query": "services fail to start after reboot", "label": "incident", "slice": "confusable", "source": "generated"}
+{"query": "make the services start on boot", "label": "devops", "slice": "confusable", "source": "generated"}
+{"query": "plan the phases for the storage rewrite", "label": "deep-planning", "slice": "confusable", "source": "generated"}
+{"query": "how does the storage layer work today", "label": "research", "slice": "confusable", "source": "generated"}
+{"query": "work out a strategy to replace redis", "label": "deep-planning", "slice": "confusable", "source": "generated"}
+{"query": "what alternatives to redis exist", "label": "research", "slice": "confusable", "source": "generated"}
+{"query": "design a roadmap for multi-tenancy", "label": "deep-planning", "slice": "confusable", "source": "generated"}
+{"query": "explain how tenancy is handled now", "label": "research", "slice": "confusable", "source": "generated"}
+{"query": "sequence the migration to async", "label": "deep-planning", "slice": "confusable", "source": "generated"}
+{"query": "what are the pros and cons of asyncio", "label": "research", "slice": "confusable", "source": "generated"}
+{"query": "plan the next release with milestones", "label": "deep-planning", "slice": "confusable", "source": "generated"}
+{"query": "summarise what changed in the last release", "label": "research", "slice": "confusable", "source": "generated"}
+{"query": "run a telemetry-driven evolution pass", "label": "self_evolve", "slice": "confusable", "source": "generated"}
+{"query": "fix beagle's broken shim", "label": "self-improvement", "slice": "confusable", "source": "generated"}
+{"query": "upload memory after the telemetry audit", "label": "self_evolve", "slice": "confusable", "source": "generated"}
+{"query": "beagle runs an old version after upgrade", "label": "self-improvement", "slice": "confusable", "source": "generated"}
+{"query": "apply delta updates from telemetry", "label": "self_evolve", "slice": "confusable", "source": "generated"}
+{"query": "improve beagle's own routing code", "label": "self-improvement", "slice": "confusable", "source": "generated"}
+{"query": "evolve the playbook", "label": "self_evolve", "slice": "confusable", "source": "generated"}
+{"query": "beagle install points at the wrong python", "label": "self-improvement", "slice": "confusable", "source": "generated"}
+{"query": "curate memory from recent runs", "label": "self_evolve", "slice": "confusable", "source": "generated"}
+{"query": "make beagle's own tests faster", "label": "self-improvement", "slice": "confusable", "source": "generated"}

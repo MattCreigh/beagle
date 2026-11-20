@@ -1,0 +1,520 @@
+{"query": "find arxiv papers on tool retrieval", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "papers about llm routing", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "search arxiv for mixture of experts routing", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "recent preprints on context compression", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "academic papers on agent memory", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "arxiv: speculative decoding", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "find the RAG-MCP paper", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "papers on calibration of classifiers", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "preprints about prompt injection defenses", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "research papers on code embeddings", "label": "arxiv_search", "slice": "core", "source": "generated"}
+{"query": "what does the context directive say for this turn", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "get the context steering directive", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "fetch the per-turn context directive", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "which context mode should I use now", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "show the beagle context directive", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "context directive for a long session", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "get guidance on context handling", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "should I fold context now per the directive", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "read the current context policy directive", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "what context budget applies now", "label": "beagle_context_directive", "slice": "core", "source": "generated"}
+{"query": "post a progress update for the run", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "report that step 3 is done", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "send a progress note to beagle", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "update progress to 50 percent", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "mark the current phase complete", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "log progress on the task", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "tell beagle I finished the tests", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "record progress for the workflow", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "progress update: ingest finished", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "notify beagle of progress", "label": "beagle_progress_update", "slice": "core", "source": "generated"}
+{"query": "bootstrap a new beagle session", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "start the session and load top of mind", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "initialise beagle for this session", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "session start hydration", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "load session state at startup", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "bootstrap context for a new conversation", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "begin a beagle session", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "run the session bootstrap", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "set up the session with doctrine", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "fresh session init", "label": "beagle_session_bootstrap", "slice": "core", "source": "generated"}
+{"query": "should I fold the context now", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "check context size and fold if needed", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "fold the conversation context", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "context is getting big, check it", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "run a fold check", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "compress context if over threshold", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "check whether a fold is due", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "fold now if we are near the limit", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "evaluate the context for folding", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "context check and fold", "label": "check_and_fold_context", "slice": "core", "source": "generated"}
+{"query": "show the AST context around route_query", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "get the enclosing class of this function", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "code context for agent_spawner execute", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "what surrounds line 450 in router.py", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "AST view of the outbox module", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "get function signatures in llm_direct.py", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "show the structure of mcp_common.py", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "context for the RoutingProcess class", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "list the methods of DirectLLMClient", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "give me the code context of provider_host", "label": "code_context", "slice": "core", "source": "generated"}
+{"query": "search the code for load_secret", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "find where ROUTING_THRESHOLD is used", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "grep for create_subprocess_exec", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "where is DEFAULT_WORKFLOW defined", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "find usages of record_metric", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "search for TODO comments", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "locate the string minimax-m3", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "find all calls to resolve_model", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "search code for timeout=None", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "where is get_config used", "label": "code_search", "slice": "core", "source": "generated"}
+{"query": "apply the rendered config to the host", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "render and write the host config", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "push the config render to disk", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "apply configrender changes", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "write out the rendered configs", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "apply config for host mininas", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "deploy the rendered configuration", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "apply the pending config render", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "render and apply goose config", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "apply the config templates", "label": "config_render_apply", "slice": "core", "source": "generated"}
+{"query": "check the rendered config for drift", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "dry run the config render", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "does the rendered config match disk", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "validate config templates", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "check config render without writing", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "is there config drift on this host", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "preview the config render", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "diff rendered config against live", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "check that templates render cleanly", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "verify config render output", "label": "config_render_check", "slice": "core", "source": "generated"}
+{"query": "list hosts known to configrender", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "which hosts can I render config for", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "show configrender hosts", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "list render targets", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "what machines are in configrender", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "enumerate config render hosts", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "list the host profiles", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "which hosts have config templates", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "show available render hosts", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "hosts list for config", "label": "config_render_list_hosts", "slice": "core", "source": "generated"}
+{"query": "fold after the final answer", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "enforce the post answer fold", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "run the fold that follows a final answer", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "final answer given, fold now", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "post final answer context fold", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "apply fold after completion", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "enforce fold at end of task", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "fold the context after answering", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "trigger post-answer fold", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "end of task fold", "label": "enforce_post_final_answer_fold", "slice": "core", "source": "generated"}
+{"query": "how much will the audit workflow cost", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "estimate cost of running research", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "price a deep planning run", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "what would the develop workflow cost", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "estimate tokens and dollars for a workflow", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "cost estimate before running security", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "how expensive is the build workflow", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "estimate workflow spend", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "budget check for a devops run", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "cost forecast for verify", "label": "estimate_workflow_cost", "slice": "core", "source": "generated"}
+{"query": "list python files under src/beagle/core", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "find files named config.toml", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "what files are in the plans directory", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "discover test files for the router", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "list all yaml workflows", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "find markdown docs", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "which files changed type recently", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "list files matching *_client.py", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "discover xml recipes", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "find large files in the repo", "label": "file_discovery", "slice": "core", "source": "generated"}
+{"query": "show me the adversarial-reviewer recipe", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "get the prompt for the research-planner agent", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "fetch the recipe xml for python-backend", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "what does the critic agent's recipe say", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "load the recipe for root-cause-analyst", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "get the fact-checker recipe", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "show the orchestrator agent prompt", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "retrieve agent recipe for devops", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "get recipe text for sota-dev", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "read the synthesizer recipe", "label": "get_agent_recipe", "slice": "core", "source": "generated"}
+{"query": "show tool latency metrics", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "how often has route_query_to_workflow failed", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "get the mcp metrics", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "tool call success counts", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "latency stats for code_search", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "show metrics for all tools", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "which tool is slowest", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "get success and failure counts", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "metrics snapshot", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "average duration per tool", "label": "get_metrics", "slice": "core", "source": "generated"}
+{"query": "get the python style guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "show the core directives guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "fetch the environment style guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "what does the formatting guide say", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "load the tool registry guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "get the doctrine style guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "show style guide beagle_core_directives", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "read the documentation standards guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "get the anti-pattern guide", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "fetch a style guide by name", "label": "get_style_guide", "slice": "core", "source": "generated"}
+{"query": "what does route_query call", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "callees of execute_goose_node", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "which functions does log_decision call", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "list what agent_spawner execute calls", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "outgoing calls from resolve_model", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "what does build_app invoke", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "callees of DirectLLMClient chat", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "functions called by load_router_settings", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "what does reconcile_plugins call", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "call graph down from main", "label": "graph_callees", "slice": "core", "source": "generated"}
+{"query": "who calls route_query", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "callers of load_secret", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "what calls resolve_model_for_task", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "find callers of provider_host", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "who uses record_metric", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "which functions call log_decision", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "callers of assess_task_complexity", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "who invokes build_app", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "what calls get_llm_client", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "incoming calls to execute", "label": "graph_callers", "slice": "core", "source": "generated"}
+{"query": "class hierarchy of BaseMetaProcess", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "what inherits from DAGNode", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "subclasses of Transport", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "show the inheritance tree for RoutingProcess", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "parent classes of BeagleDAGNode", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "which classes extend Exception here", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "hierarchy of the plugin base class", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "what derives from ThreadLocalSQLite", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "list subclasses of BaseModel in config", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "class tree for the stores", "label": "graph_class_hierarchy", "slice": "core", "source": "generated"}
+{"query": "what depends on the router module", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "dependents of llm_direct", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "which modules import registry", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "who depends on routing_log", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "reverse dependencies of mcp_common", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "what breaks if I change secrets_loader", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "dependents of model_routing", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "modules depending on transports", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "who relies on config.loader", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "dependents of the cost tracker", "label": "graph_dependents", "slice": "core", "source": "generated"}
+{"query": "what does router.py import", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "imports of mcp_utility_server", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "list imports in agent_spawner", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "what modules does llm_direct import", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "show import graph for registry", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "imports of routing_log", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "what does nodes.py depend on", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "list the imports of graph.py", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "imports in the meta package", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "dependencies imported by clef_client", "label": "graph_imports", "slice": "core", "source": "generated"}
+{"query": "is the beagle mcp server healthy", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "run a health check", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "check server health", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "health status of the utility tools", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "are all components up", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "beagle health", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "is everything ok with the server", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "quick health probe", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "check the mcp surface is alive", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "overall health check", "label": "health_check", "slice": "core", "source": "generated"}
+{"query": "list the available agents", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "which agents exist", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "show agent profiles", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "what agents can I use", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "list agent names and models", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "enumerate the agents", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "show all configured agents", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "which agent handles devops", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "agents list", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "what agents are defined in agents.toml", "label": "list_agents", "slice": "core", "source": "generated"}
+{"query": "list workflows", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "what workflows can I run", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "show available workflows", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "which workflows exist", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "enumerate the metaprompt workflows", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "list all workflow names", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "workflows available on this host", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "show me the workflow catalog", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "what pipelines are defined", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "workflow list", "label": "list_available_workflows", "slice": "core", "source": "generated"}
+{"query": "list the style guides", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "what style guides exist", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "show all guide names", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "which guides are rendered", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "enumerate style guides", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "style guides available", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "list the doctrine guides", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "show guide files", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "which guides apply to python", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "all style guide titles", "label": "list_style_guides", "slice": "core", "source": "generated"}
+{"query": "list the meta processes", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "what meta knobs exist", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "show tunable processes", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "list meta knobs and values", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "which meta processes are registered", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "show the routing knob value", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "meta process inventory", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "list all knobs", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "what can meta_tune change", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "current meta settings", "label": "meta_list", "slice": "core", "source": "generated"}
+{"query": "observe the meta processes", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "what is the meta layer seeing", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "meta observations for routing", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "record a meta observation", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "show meta telemetry", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "observe routing performance", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "meta observe verification", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "what signals has meta collected", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "observe current knob effects", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "meta process observations", "label": "meta_observe", "slice": "core", "source": "generated"}
+{"query": "set the routing confidence threshold to 0.5", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "tune the verification strictness", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "change a meta knob", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "lower the routing threshold", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "tune the compaction knob", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "adjust meta process settings", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "set confidence_threshold to 0.7", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "tune routing", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "change knob value for verification", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "meta tune the threshold", "label": "meta_tune", "slice": "core", "source": "generated"}
+{"query": "reload the plugins", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "remount plugins after config change", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "reload openclaw plugin", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "refresh the plugin mounts", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "re-read the plugin registry", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "hot reload plugins", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "reload configrender", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "apply plugin config changes now", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "reload plugin tools", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "remount all plugins", "label": "plugin_reload", "slice": "core", "source": "generated"}
+{"query": "which plugins are mounted", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "plugin status", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "is openclaw mounted", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "how many tools does the server expose", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "show plugin mount state", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "list plugins and their status", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "why is a plugin not mounted", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "total tool count", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "plugin registry status", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "show core and plugin tool counts", "label": "plugin_status", "slice": "core", "source": "generated"}
+{"query": "rehydrate after compaction", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "restore context after a compaction", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "post compaction state restore", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "we just compacted, rehydrate", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "reload key state after compaction", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "rehydrate the session", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "bring back context after summarisation", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "post-compact rehydration", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "recover working state after compaction", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "rehydrate memory pointers", "label": "post_compaction_rehydrate", "slice": "core", "source": "generated"}
+{"query": "look up fold f-123", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "query the fold store for routing notes", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "retrieve content from a fold", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "what is in the last fold", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "search folds for the plan", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "decompress the fold about tests", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "query folds by keyword", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "get fold details", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "find the fold with the error log", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "read a fold", "label": "query_fold", "slice": "core", "source": "generated"}
+{"query": "status of the ingest job", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "is the rag ingest done", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "check job 42 progress", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "how far along is ingestion", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "rag job status", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "did the hotswap ingest finish", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "ingest job progress", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "get status of the running ingest", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "is indexing complete", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "job state for rag", "label": "rag_get_job_status", "slice": "core", "source": "generated"}
+{"query": "rag metrics", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "how fast is rag search", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "rag query latency stats", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "rag cache hit rate", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "metrics for the rag server", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "how many rag queries today", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "rag performance numbers", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "show rag server metrics", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "embedding time metrics", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "rag tool metrics", "label": "rag_get_metrics", "slice": "core", "source": "generated"}
+{"query": "is the rag server healthy", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "rag health", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "check the vector store is up", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "is kuzu reachable", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "rag health probe", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "check rag dependencies", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "rag server status ok?", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "is the embedding model loaded", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "health of retrieval", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "rag liveness", "label": "rag_health_check", "slice": "core", "source": "generated"}
+{"query": "reindex without downtime", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "hotswap ingest the repo", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "rebuild the index in the background and swap", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "zero downtime reingest", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "hotswap a new index", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "ingest into a shadow index then swap", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "refresh the index live", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "hotswap rag ingest for beagle", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "rebuild index and switch over", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "background reindex", "label": "rag_hotswap_ingest", "slice": "core", "source": "generated"}
+{"query": "roll back the last index swap", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "revert the hotswap", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "undo the new index", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "restore the previous rag index", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "hotswap rollback", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "the new index is bad, roll back", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "switch back to the old index", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "revert rag index", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "rollback ingest swap", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "undo the reindex", "label": "rag_hotswap_rollback", "slice": "core", "source": "generated"}
+{"query": "ingest this repository into rag", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "index ~/Projects/qualityUpper", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "add the docs folder to the index", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "ingest a new codebase", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "index the repo for search", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "rag ingest the plans directory", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "load this project into rag", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "build the index for dev_tools", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "ingest files for retrieval", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "index the beagle repo", "label": "rag_ingest", "slice": "core", "source": "generated"}
+{"query": "how does folding work, search the codebase", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "semantic search for retry logic", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "find code related to budget enforcement", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "rag search: tenant isolation", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "where is the routing explained", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "search for the meaning of reflex arc", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "find docs about the coordinator", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "hybrid search for secrets handling", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "search knowledge base for clef", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "find relevant code for workflow loading", "label": "rag_search", "slice": "core", "source": "generated"}
+{"query": "how many chunks are indexed", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "is my repo in the rag index", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "rag index status", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "what corpora are indexed", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "indexed chunk count", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "when was the index last updated", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "rag status summary", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "does the index cover qualityUpper", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "index size", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "rag corpus status", "label": "rag_status", "slice": "core", "source": "generated"}
+{"query": "read the session state", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "what is the current session state", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "check claimed state against the record", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "verify the session facts", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "read state for this session", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "session state snapshot", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "is that claim in the session state", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "get recorded session state", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "read back what the session knows", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "session state lookup", "label": "read_session_state", "slice": "core", "source": "generated"}
+{"query": "report context usage", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "we are at 60 percent context", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "log token usage for this turn", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "report how much context is used", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "send context usage numbers", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "context usage report", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "record context consumption", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "report tokens used so far", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "update context usage", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "context meter update", "label": "report_context_usage", "slice": "core", "source": "generated"}
+{"query": "which workflow should handle this request", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "route this task to a workflow", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "what workflow fits fixing a crash", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "recommend a workflow for a schema change", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "pick the workflow for my query", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "route: harden the sandbox", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "which pipeline for adding a feature", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "suggest a workflow", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "route this query", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "best workflow for a release", "label": "route_query_to_workflow", "slice": "core", "source": "generated"}
+{"query": "run the audit workflow on src", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "start the research workflow", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "execute the develop workflow for this ticket", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "kick off the security workflow", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "run verify on my branch", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "launch the deep planning workflow", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "run the incident workflow now", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "execute workflow build", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "start a devops run", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "run the db-migration workflow", "label": "run_beagle_workflow", "slice": "core", "source": "generated"}
+{"query": "submit this code for review", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "send the patch to beagle", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "submit code for execution", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "hand in the implementation", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "submit the snippet", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "submit code changes", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "push this code to beagle for checks", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "submit my function", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "submit the diff", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "send code to the submission tool", "label": "submit_code", "slice": "core", "source": "generated"}
+{"query": "validate this code for security issues", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "is this snippet safe to run", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "security check this python", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "scan the code for dangerous calls", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "validate code security", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "check for eval or exec use", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "security validate my patch", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "is this subprocess call safe", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "check this code for injection", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "validate untrusted code", "label": "validate_security", "slice": "core", "source": "generated"}
+{"query": "validate the audit workflow yaml", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "is research.yaml valid", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "check my new workflow file", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "validate workflow build", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "lint the workflow definition", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "check the yaml schema of devops", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "validate the security workflow", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "is this metaprompt file correct", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "validate workflow verify", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "check workflow syntax", "label": "validate_workflow_file", "slice": "core", "source": "generated"}
+{"query": "research the web on ollama cloud pricing", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "do a multi-source web research on mcp", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "web research: decision models", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "deep web research on tool routing", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "research online and summarise sources", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "find and read sources about prompt caching", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "web research for kuzu performance", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "investigate online the goose release notes", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "web research with citations", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "research the latest on llm routers", "label": "web_research", "slice": "core", "source": "generated"}
+{"query": "search the web for httpx timeout docs", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "google ollama systemone", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "look up the pytest-asyncio docs", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "web search for kuzu", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "search online for the uv docs", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "find the ruff rule I001", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "search the web for clef model", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "look up tenacity retry docs", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "web search fastmcp", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "search for the mcp spec", "label": "web_search", "slice": "core", "source": "generated"}
+{"query": "thanks, that is all", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "hello", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "what do you think about the plan", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "ok sounds good", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "explain in one sentence what you just did", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "can you rephrase that", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "summarise our conversation", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "be more concise", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "write a haiku about routers", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "good night", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "why did you choose that", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "say it again in plain english", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "what is 2 plus 2", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "that answer was wrong", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "keep going", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "stop", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "never mind", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "great work", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "who are you", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "make the reply shorter", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "use bullet points", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "is that your final answer", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "repeat the last line", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "translate your answer into french", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "what does LGTM mean", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "give me a pep talk", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "I am going for lunch", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "lol", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "yes", "label": "none", "slice": "no_tool", "source": "generated"}
+{"query": "no", "label": "none", "slice": "no_tool", "source": "generated"}
