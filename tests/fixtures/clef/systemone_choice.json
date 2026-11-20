@@ -1,0 +1,40 @@
+{
+  "model_string": "clef",
+  "request": {
+    "model": "clef",
+    "state": "User request: find every function that calls load_secret",
+    "questions": {
+      "workflow": {
+        "type": "choice",
+        "instructions": "Which workflow should handle this request?",
+        "criteria": {
+          "research": "Research a topic",
+          "develop": "Write or change code",
+          "audit": "Review code for defects",
+          "verify": "Run lint and tests"
+        }
+      }
+    }
+  },
+  "status": 200,
+  "response": {
+    "model": "clef",
+    "answers": {
+      "workflow": {
+        "type": "choice",
+        "choice": "audit",
+        "confidence": 0.3868,
+        "probabilities": {
+          "research": 0.2979,
+          "develop": 0.0269,
+          "audit": 0.6713,
+          "verify": 0.004
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 179,
+      "output_tokens": 0
+    }
+  }
+}
