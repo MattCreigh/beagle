@@ -14,6 +14,7 @@ import multiprocessing.synchronize
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -23,8 +24,11 @@ import redis
 
 from beagle.beacon.backend import StoreClient
 
-# orpheus is the optional proprietary ring transport; channel-ring tests
-# exercise it directly and must skip when the wheel is absent.
+# The ring transport is optional and needs BOTH packages: ``beacon_lib``
+# supplies the codec, ``orpheus`` the shared-memory ring. Both are required
+# here — gating on orpheus alone executed these tests against the socket
+# fallback and reported assertion failures instead of skips.
+pytest.importorskip("beacon_lib")
 pytest.importorskip("orpheus")
 
 from beagle.beacon.connector import CoordSession
@@ -67,7 +71,7 @@ def _make_record(agent_id: str) -> AgentRecord:
 
 
 @pytest.fixture
-def running_server(tmp_path: Path):
+def running_server(tmp_path: Path) -> Iterator[BeaconServer]:
     server = BeaconServer(tmp_path)
     server.start()
     thread = threading.Thread(target=server.serve_forever, daemon=True)

@@ -78,7 +78,7 @@ get_metrics()
 ### Success Rate Calculation
 
 ```python
-success_rate = success / max(total, 1) * 100
+success_rate = success / total * 100   # null when total == 0 (undefined, not 0 %)
 ```
 
 ## Health Checks
@@ -120,17 +120,15 @@ Comprehensive health checks are available on both MCP servers.
     },
     "memory": {
       "status": "ok",
-      "max_rss_mb": 245.32,
-      "shared_mb": 12.45,
-      "unshared_mb": 232.87
+      "max_rss_mb": 245.32
     },
     "metrics": {
       "status": "ok",
       "total_requests": 150,
       "success_rate": 98.0
-    },
-    "health_check_latency": "0.0023s"
-  }
+    }
+  },
+  "latency": "0.0023s"
 }
 ```
 
@@ -177,17 +175,15 @@ Comprehensive health checks are available on both MCP servers.
     },
     "memory": {
       "status": "ok",
-      "max_rss_mb": 312.45,
-      "shared_mb": 15.23,
-      "unshared_mb": 297.22
+      "max_rss_mb": 312.45
     },
     "metrics": {
       "status": "ok",
       "total_requests": 89,
       "success_rate": 97.75
-    },
-    "health_check_latency": "0.0156s"
-  }
+    }
+  },
+  "latency": "0.0156s"
 }
 ```
 

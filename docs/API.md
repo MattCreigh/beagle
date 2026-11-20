@@ -419,10 +419,10 @@ Comprehensive health check of the RAG server.
     "kuzu": {"status": "ok", "mode": "read-only", "path": "<rag_graph_path>"},
     "embeddings": {"status": "ok", "model": "your-embedding-model"},
     "cache": {"status": "ok", "entries": 23, "max_size": 100, "utilization_pct": 23.0},
-    "memory": {"status": "ok", "max_rss_mb": 312.45, "shared_mb": 15.23, "unshared_mb": 297.22},
-    "metrics": {"status": "ok", "total_requests": 89, "success_rate": 97.75},
-    "health_check_latency": "0.0156s"
-  }
+    "memory": {"status": "ok", "max_rss_mb": 312.45},
+    "metrics": {"status": "ok", "total_requests": 89, "success_rate": 97.75}
+  },
+  "latency": "0.0156s"
 }
 ```
 
@@ -693,10 +693,10 @@ Comprehensive health check of the Workflow server.
     "config": {"status": "ok", "provider": "your-provider", "model": "your-configured-model"},
     "workflows": {"status": "ok", "count": 7},
     "router": {"status": "ok", "routable_workflows": 5},
-    "memory": {"status": "ok", "max_rss_mb": 245.32, "shared_mb": 12.45, "unshared_mb": 232.87},
-    "metrics": {"status": "ok", "total_requests": 150, "success_rate": 98.0},
-    "health_check_latency": "0.0023s"
-  }
+    "memory": {"status": "ok", "max_rss_mb": 245.32},
+    "metrics": {"status": "ok", "total_requests": 150, "success_rate": 98.0}
+  },
+  "latency": "0.0023s"
 }
 ```
 

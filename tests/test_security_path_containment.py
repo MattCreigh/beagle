@@ -225,7 +225,9 @@ def test_mcp_recipe_accepts_valid_in_tree_name(tmp_path):
     workspace.mkdir()
     (workspace / "recipes").mkdir()
 
-    with patch.object(mcp_utility_server, "get_workspace_root", return_value=workspace):
+    with patch.object(
+        mcp_utility_server, "find_recipes_dir", return_value=workspace / "recipes"
+    ):
         result = _run(mcp_utility_server.get_agent_recipe(agent_name="test"))
 
     parsed = json.loads(result)
@@ -245,7 +247,9 @@ def test_mcp_recipe_rejects_traversal_via_dotdot_in_name(tmp_path):
     workspace.mkdir()
     (workspace / "recipes").mkdir()
 
-    with patch.object(mcp_utility_server, "get_workspace_root", return_value=workspace):
+    with patch.object(
+        mcp_utility_server, "find_recipes_dir", return_value=workspace / "recipes"
+    ):
         result = _run(mcp_utility_server.get_agent_recipe(agent_name="../../etc/passwd"))
 
     parsed = json.loads(result)
@@ -275,7 +279,9 @@ def test_mcp_recipe_containment_check_catches_symlink_escape(tmp_path):
     secret.write_text("<agent>secret</agent>")
     (recipes_dir / "linked.xml").symlink_to(secret)
 
-    with patch.object(mcp_utility_server, "get_workspace_root", return_value=workspace):
+    with patch.object(
+        mcp_utility_server, "find_recipes_dir", return_value=workspace / "recipes"
+    ):
         result = _run(mcp_utility_server.get_agent_recipe(agent_name="linked"))
 
     parsed = json.loads(result)

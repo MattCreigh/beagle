@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -45,7 +46,7 @@ class TestRateLimiter:
     """Tests for the shared RateLimiter used by the utility server."""
 
     @pytest.mark.asyncio
-    async def test_rate_limiter_allows_calls_under_limit(self):
+    async def test_rate_limiter_allows_calls_under_limit(self) -> None:
         """Calls under the limit should not raise."""
         from beagle.utils.mcp_rate_limit import RateLimiter
 
@@ -54,7 +55,7 @@ class TestRateLimiter:
             await limiter.check()  # Should not raise
 
     @pytest.mark.asyncio
-    async def test_rate_limiter_blocks_calls_over_limit(self):
+    async def test_rate_limiter_blocks_calls_over_limit(self) -> None:
         """Calls exceeding the limit should raise RateLimitExceeded."""
         from beagle.utils.mcp_rate_limit import RateLimiter
 
@@ -65,7 +66,7 @@ class TestRateLimiter:
             await limiter.check()
 
     @pytest.mark.asyncio
-    async def test_rate_limiter_window_expiry(self):
+    async def test_rate_limiter_window_expiry(self) -> None:
         """Old timestamps outside the window should be evicted."""
         from beagle.utils.mcp_rate_limit import RateLimiter
 
@@ -89,18 +90,18 @@ class TestRateLimiter:
 class TestCorrelationId:
     """Tests for correlation ID helpers."""
 
-    def test_set_correlation_id_returns_string(self):
+    def test_set_correlation_id_returns_string(self) -> None:
         """set_correlation_id should return a non-empty string."""
         cid = set_correlation_id()
         assert isinstance(cid, str)
         assert len(cid) == 36  # uuid4
 
-    def test_get_correlation_id_matches_set(self):
+    def test_get_correlation_id_matches_set(self) -> None:
         """get_correlation_id should return the last set ID."""
         cid = set_correlation_id()
         assert get_correlation_id() == cid
 
-    def test_correlation_ids_are_unique(self):
+    def test_correlation_ids_are_unique(self) -> None:
         """Each call to set_correlation_id should produce a unique ID."""
         ids = {set_correlation_id() for _ in range(20)}
         assert len(ids) == 20
@@ -112,28 +113,28 @@ class TestCorrelationId:
 class TestMetricsCollection:
     """Tests for record_metric and get_metrics_summary."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         """Reset metrics state before each test."""
         _metrics["requests"]["total"] = 0
         _metrics["requests"]["success"] = 0
         _metrics["requests"]["error"] = 0
         _metrics["durations"].clear()
 
-    def test_record_metric_success(self):
+    def test_record_metric_success(self) -> None:
         """record_metric with success=True should increment success counter."""
         record_metric("test_tool", 0.5, success=True)
         assert _metrics["requests"]["total"] == 1
         assert _metrics["requests"]["success"] == 1
         assert _metrics["requests"]["error"] == 0
 
-    def test_record_metric_failure(self):
+    def test_record_metric_failure(self) -> None:
         """record_metric with success=False should increment error counter."""
         record_metric("test_tool", 0.1, success=False)
         assert _metrics["requests"]["total"] == 1
         assert _metrics["requests"]["error"] == 1
         assert _metrics["requests"]["success"] == 0
 
-    def test_record_metric_stores_durations(self):
+    def test_record_metric_stores_durations(self) -> None:
         """record_metric should store durations for later summary."""
         record_metric("tool_a", 0.1)
         record_metric("tool_a", 0.3)
@@ -144,7 +145,7 @@ class TestMetricsCollection:
         assert "tool_b" in summary["durations"]
         assert summary["durations"]["tool_a"]["count"] == 2
 
-    def test_get_metrics_summary_structure(self):
+    def test_get_metrics_summary_structure(self) -> None:
         """get_metrics_summary should return a dict with requests and durations."""
         record_metric("test", 1.0)
         summary = get_metrics_summary()
@@ -163,7 +164,7 @@ class TestListAvailableWorkflows:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server.list_workflows")
-    async def test_returns_workflow_list(self, mock_list):
+    async def test_returns_workflow_list(self, mock_list: Any) -> None:
         """Should return a JSON array of workflows."""
         mock_list.return_value = [
             {"name": "research", "phases": 5, "description": "Research workflow"},
@@ -175,7 +176,7 @@ class TestListAvailableWorkflows:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server.list_workflows")
-    async def test_records_metrics_on_success(self, mock_list):
+    async def test_records_metrics_on_success(self, mock_list: Any) -> None:
         """Should record metrics on successful call."""
         mock_list.return_value = []
         _metrics["requests"]["total"] = 0
@@ -186,7 +187,7 @@ class TestListAvailableWorkflows:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server.list_workflows")
-    async def test_records_metrics_on_failure(self, mock_list):
+    async def test_records_metrics_on_failure(self, mock_list: Any) -> None:
         """Should record metrics on failed call."""
         mock_list.side_effect = RuntimeError("boom")
         _metrics["requests"]["total"] = 0
@@ -201,7 +202,7 @@ class TestRouteQueryToWorkflow:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server.route_query")
-    async def test_returns_routing_result(self, mock_route):
+    async def test_returns_routing_result(self, mock_route: Any) -> None:
         """Should return workflow recommendation with confidence."""
         mock_result = MagicMock()
         mock_result.workflow = "security"
@@ -222,7 +223,7 @@ class TestValidateWorkflowFile:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server.validate_workflow")
-    async def test_valid_workflow(self, mock_validate):
+    async def test_valid_workflow(self, mock_validate: Any) -> None:
         """Should return valid=true for a workflow with no errors."""
         mock_validate.return_value = []
         result = await validate_workflow_file("research.yaml")
@@ -232,7 +233,7 @@ class TestValidateWorkflowFile:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server.validate_workflow")
-    async def test_invalid_workflow(self, mock_validate):
+    async def test_invalid_workflow(self, mock_validate: Any) -> None:
         """Should return valid=false with error details."""
         mock_validate.return_value = ["Missing required field: phases"]
         result = await validate_workflow_file("broken.yaml")
@@ -249,7 +250,7 @@ class TestEstimateWorkflowCost:
     @patch("beagle.infrastructure.mcp_utility_server.get_config")
     @patch("beagle.infrastructure.mcp_utility_server.list_workflows")
     @patch("beagle.infrastructure.mcp_utility_server.estimate_tokens_agnostic")
-    async def test_returns_cost_estimate(self, mock_tokens, mock_list, mock_config, mock_pricing):
+    async def test_returns_cost_estimate(self, mock_tokens: Any, mock_list: Any, mock_config: Any, mock_pricing: Any) -> None:
         """Should return a cost estimate with expected fields."""
         mock_tokens.return_value = 500
         mock_list.return_value = [{"name": "research", "phases": 5}]
@@ -273,7 +274,7 @@ class TestGetAgentRecipe:
     """Tests for get_agent_recipe."""
 
     @pytest.mark.asyncio
-    async def test_rejects_invalid_agent_name(self):
+    async def test_rejects_invalid_agent_name(self) -> None:
         """Should reject agent names with path traversal characters."""
         result = await get_agent_recipe("../../../etc/passwd")
         parsed = json.loads(result)
@@ -281,7 +282,7 @@ class TestGetAgentRecipe:
         assert parsed["code"] == "INVALID_INPUT"
 
     @pytest.mark.asyncio
-    async def test_rejects_long_agent_name(self):
+    async def test_rejects_long_agent_name(self) -> None:
         """Should reject agent names longer than 64 chars."""
         result = await get_agent_recipe("a" * 65)
         parsed = json.loads(result)
@@ -289,14 +290,35 @@ class TestGetAgentRecipe:
         assert parsed["code"] == "INVALID_INPUT"
 
     @pytest.mark.asyncio
-    @patch("beagle.infrastructure.tools._impl.get_workspace_root")
-    async def test_rejects_path_traversal_via_symlink(self, mock_workspace):
+    @patch("beagle.infrastructure.tools._impl.find_recipes_dir")
+    async def test_rejects_path_traversal_via_symlink(self, mock_recipes_dir: Any) -> None:
         """Should reject resolved paths outside recipes/ directory."""
-        mock_workspace.return_value = Path("/workspace")
+        mock_recipes_dir.return_value = Path("/workspace/recipes")
         # The regex validation will catch this first
         result = await get_agent_recipe("../../etc/passwd")
         parsed = json.loads(result)
         assert parsed["status"] == "error"
+
+    @pytest.mark.asyncio
+    async def test_resolves_recipes_from_operator_config(self) -> None:
+        """Recipes must come from the config dir, not the installed package.
+
+        Regression guard: resolving via get_workspace_root() fell back to the
+        package directory whenever WORKSPACE_ROOT was unset, which served
+        auto-generated stubs and hid every authored recipe.
+        """
+        from beagle.config._config_path import find_recipes_dir
+        from beagle.infrastructure.tools import _impl
+
+        assert _impl.find_recipes_dir is find_recipes_dir
+
+        package_dir = Path(_impl.__file__).resolve().parents[2]
+        try:
+            find_recipes_dir().resolve().relative_to(package_dir)
+        except ValueError:
+            pass  # Outside the package — correct.
+        else:
+            pytest.fail("recipes resolved to the installed package, not operator config")
 
 
 # ── List Agents Tests ─────────────────────────────────────────────────────────
@@ -307,7 +329,7 @@ class TestListAgents:
 
     @pytest.mark.asyncio
     @patch("beagle.infrastructure.mcp_utility_server._list_agents_impl")
-    async def test_returns_agent_list(self, mock_impl):
+    async def test_returns_agent_list(self, mock_impl: Any) -> None:
         """Should return a JSON array of agents."""
         mock_impl.return_value = json.dumps(
             [{"name": "research-planner", "description": "Plans research"}]
@@ -325,7 +347,7 @@ class TestGetMetrics:
     """Tests for get_metrics tool."""
 
     @pytest.mark.asyncio
-    async def test_returns_metrics_summary(self):
+    async def test_returns_metrics_summary(self) -> None:
         """Should return a JSON metrics summary."""
         _metrics["requests"]["total"] = 10
         _metrics["requests"]["success"] = 9
@@ -340,10 +362,12 @@ class TestHealthCheck:
     """Tests for health_check tool."""
 
     @pytest.mark.asyncio
-    @patch("beagle.infrastructure.mcp_utility_server.list_routable_workflows")
-    @patch("beagle.infrastructure.mcp_utility_server.list_workflows")
-    @patch("beagle.infrastructure.mcp_utility_server.get_config")
-    async def test_healthy_response(self, mock_config, mock_list_wf, mock_list_routes):
+    @patch("beagle.infrastructure.tools._impl.list_routable_workflows")
+    @patch("beagle.infrastructure.tools._impl.list_workflows")
+    @patch("beagle.infrastructure.tools._impl.get_config")
+    async def test_healthy_response(
+        self, mock_config: Any, mock_list_wf: Any, mock_list_routes: Any
+    ) -> None:
         """Should return healthy status when all checks pass."""
         mock_cfg = MagicMock()
         mock_cfg.goose.provider = "openai"
@@ -354,12 +378,19 @@ class TestHealthCheck:
 
         result = await health_check()
         parsed = json.loads(result)
-        assert parsed["status"] in ("healthy", "degraded")
-        assert "checks" in parsed
+        # Specific value, not a disjunction: "healthy" is the only correct answer
+        # when every probe is mocked to succeed. Asserting a set of the only two
+        # legal values can never fail and hides regressions.
+        assert parsed["status"] == "healthy"
+        assert set(parsed["checks"]) >= {"config", "workflows", "router", "memory", "metrics"}
+        for name, check in parsed["checks"].items():
+            assert isinstance(check, dict), f"checks[{name!r}] must be a dict"
+            assert "status" in check, f"checks[{name!r}] must carry a status"
+        assert parsed["latency"].endswith("s")
 
     @pytest.mark.asyncio
-    @patch("beagle.infrastructure.mcp_utility_server.get_config")
-    async def test_degraded_on_config_failure(self, mock_config):
+    @patch("beagle.infrastructure.tools._impl.get_config")
+    async def test_degraded_on_config_failure(self, mock_config: Any) -> None:
         """Should return degraded status when config fails."""
         mock_config.side_effect = RuntimeError("Config not found")
 
@@ -368,6 +399,45 @@ class TestHealthCheck:
         assert parsed["status"] == "degraded"
         assert parsed["checks"]["config"]["status"] == "error"
 
+    @pytest.mark.asyncio
+    async def test_metrics_fault_degrades_instead_of_raising(self) -> None:
+        """A malformed metrics dict must degrade the check, never abort the tool."""
+        with patch(
+            "beagle.infrastructure.tools._impl.get_metrics_summary",
+            return_value={"requests": {"total": "not-a-number", "success": 0}},
+        ):
+            result = await health_check()
+
+        parsed = json.loads(result)
+        assert parsed["status"] == "degraded"
+        assert parsed["checks"]["metrics"]["status"] == "error"
+        assert parsed["checks"]["metrics"]["message"]
+
+    @pytest.mark.asyncio
+    async def test_memory_runtime_error_degrades_instead_of_raising(self) -> None:
+        """RuntimeError from getrusage must degrade the check, never abort the tool."""
+        with patch(
+            "resource.getrusage",
+            side_effect=RuntimeError("injected:mem-runtime"),
+        ):
+            result = await health_check()
+
+        parsed = json.loads(result)
+        assert parsed["status"] == "degraded"
+        assert parsed["checks"]["memory"]["status"] == "unavailable"
+        assert "injected:mem-runtime" in parsed["checks"]["memory"]["message"]
+
+    @pytest.mark.asyncio
+    async def test_success_rate_is_none_when_no_requests_observed(self) -> None:
+        """Undefined is reported as null, not as a 0 % success rate."""
+        with patch(
+            "beagle.infrastructure.tools._impl.get_metrics_summary",
+            return_value={"requests": {"total": 0, "success": 0}},
+        ):
+            result = await health_check()
+
+        assert json.loads(result)["checks"]["metrics"]["success_rate"] is None
+
 
 # ── Integration Smoke Tests ──────────────────────────────────────────────────
 
@@ -375,13 +445,13 @@ class TestHealthCheck:
 class TestUtilityServerSmoke:
     """Smoke tests verifying the consolidated server imports and structure."""
 
-    def test_mcp_instance_exists(self):
+    def test_mcp_instance_exists(self) -> None:
         """The FastMCP instance should be importable."""
         from beagle.infrastructure.mcp_utility_server import mcp
 
         assert mcp is not None
 
-    def test_all_code_tools_importable(self):
+    def test_all_code_tools_importable(self) -> None:
         """All code tool functions should be importable."""
         from beagle.infrastructure.mcp_utility_server import (
             code_context,
@@ -393,7 +463,7 @@ class TestUtilityServerSmoke:
         assert callable(file_discovery)
         assert callable(code_context)
 
-    def test_all_web_tools_importable(self):
+    def test_all_web_tools_importable(self) -> None:
         """All web search tool functions should be importable."""
         from beagle.infrastructure.mcp_utility_server import (
             arxiv_search,
@@ -405,7 +475,7 @@ class TestUtilityServerSmoke:
         assert callable(arxiv_search)
         assert callable(web_research)
 
-    def test_all_workflow_tools_importable(self):
+    def test_all_workflow_tools_importable(self) -> None:
         """All workflow tool functions should be importable."""
         from beagle.infrastructure.mcp_utility_server import (
             estimate_workflow_cost,
@@ -429,7 +499,7 @@ class TestUtilityServerSmoke:
         assert callable(get_metrics)
         assert callable(health_check)
 
-    def test_all_context_tools_importable(self):
+    def test_all_context_tools_importable(self) -> None:
         """All context management tool functions should be importable."""
         from beagle.infrastructure.mcp_utility_server import (
             check_and_fold_context,
@@ -440,7 +510,7 @@ class TestUtilityServerSmoke:
         assert callable(check_and_fold_context)
 
     @pytest.mark.asyncio
-    async def test_report_context_usage_writes_report(self):
+    async def test_report_context_usage_writes_report(self) -> None:
         """report_context_usage should write context_report.json and return status."""
         import json
 
@@ -455,7 +525,7 @@ class TestUtilityServerSmoke:
         assert parsed["recommendation"] in ("continue", "approaching_threshold", "compact_now")
 
     @pytest.mark.asyncio
-    async def test_report_context_usage_clamps_percentage(self):
+    async def test_report_context_usage_clamps_percentage(self) -> None:
         """report_context_usage should clamp percentage to [0.0, 1.0]."""
         import json
 
@@ -468,7 +538,7 @@ class TestUtilityServerSmoke:
         assert parsed["percentage"] == 1.0
 
     @pytest.mark.asyncio
-    async def test_check_and_fold_context_below_threshold(self):
+    async def test_check_and_fold_context_below_threshold(self) -> None:
         """check_and_fold_context below threshold should return action=continue."""
         import json
 
@@ -483,7 +553,7 @@ class TestUtilityServerSmoke:
 
     @pytest.mark.asyncio
     @patch("beagle.context.context_integration.get_context_integration")
-    async def test_check_and_fold_context_at_threshold(self, mock_get_integration):
+    async def test_check_and_fold_context_at_threshold(self, mock_get_integration: Any) -> None:
         """check_and_fold_context at threshold should return action=compact_now."""
         import json
 
@@ -505,7 +575,7 @@ class TestUtilityServerSmoke:
         assert "rehydration_prompt" in parsed
         assert len(parsed["rehydration_prompt"]) > 0
 
-    def test_infrastructure_package_exports_utility(self):
+    def test_infrastructure_package_exports_utility(self) -> None:
         """The infrastructure package should export mcp_utility_server."""
         import beagle.infrastructure as infra
 
@@ -525,17 +595,17 @@ class TestUtilityServerSmoke:
 class TestAntiStub:
     """Verify critical tool functions are NOT hollow stubs."""
 
-    def _get_func_lines(self, func) -> int:
+    def _get_func_lines(self, func: Any) -> int:
         """Get the number of source lines in a function body."""
         import inspect
 
         return len(inspect.getsource(func).split("\n"))
 
-    def _get_func_bytecode_len(self, func) -> int:
+    def _get_func_bytecode_len(self, func: Any) -> int:
         """Get bytecode instruction count (catches return-constant stubs)."""
         return len(func.__code__.co_code)
 
-    def test_run_beagle_workflow_is_not_stub(self):
+    def test_run_beagle_workflow_is_not_stub(self) -> None:
         """run_beagle_workflow must have a real body. A stub returning {} is < 10 bytecode ops."""
         from beagle.infrastructure.mcp_utility_server import (
             run_beagle_workflow,
@@ -552,7 +622,7 @@ class TestAntiStub:
             f"likely a stub; expected > 20)"
         )
 
-    def test_beagle_session_bootstrap_is_not_stub(self):
+    def test_beagle_session_bootstrap_is_not_stub(self) -> None:
         """beagle_session_bootstrap must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             beagle_session_bootstrap,
@@ -563,7 +633,7 @@ class TestAntiStub:
             f"beagle_session_bootstrap bytecode={ops} (likely a stub returning {{}}; expected > 20)"
         )
 
-    def test_code_search_is_not_stub(self):
+    def test_code_search_is_not_stub(self) -> None:
         """code_search must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             code_search,
@@ -572,7 +642,7 @@ class TestAntiStub:
         ops = self._get_func_bytecode_len(code_search)
         assert ops > 20, f"code_search bytecode={ops} (likely a stub returning []; expected > 20)"
 
-    def test_web_search_is_not_stub(self):
+    def test_web_search_is_not_stub(self) -> None:
         """web_search must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             web_search,
@@ -581,7 +651,7 @@ class TestAntiStub:
         ops = self._get_func_bytecode_len(web_search)
         assert ops > 20, f"web_search bytecode={ops} (likely a stub returning []; expected > 20)"
 
-    def test_list_agents_is_not_stub(self):
+    def test_list_agents_is_not_stub(self) -> None:
         """list_agents must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             list_agents,
@@ -590,7 +660,7 @@ class TestAntiStub:
         ops = self._get_func_bytecode_len(list_agents)
         assert ops > 10, f"list_agents bytecode={ops} (likely a stub returning []; expected > 10)"
 
-    def test_list_available_workflows_is_not_stub(self):
+    def test_list_available_workflows_is_not_stub(self) -> None:
         """list_available_workflows must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             list_available_workflows,
@@ -601,7 +671,7 @@ class TestAntiStub:
             f"list_available_workflows bytecode={ops} (likely a stub returning []; expected > 10)"
         )
 
-    def test_check_and_fold_context_is_not_stub(self):
+    def test_check_and_fold_context_is_not_stub(self) -> None:
         """check_and_fold_context must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             check_and_fold_context,
@@ -610,7 +680,7 @@ class TestAntiStub:
         ops = self._get_func_bytecode_len(check_and_fold_context)
         assert ops > 20, f"check_and_fold_context bytecode={ops} (likely a stub; expected > 20)"
 
-    def test_get_agent_recipe_is_not_stub(self):
+    def test_get_agent_recipe_is_not_stub(self) -> None:
         """get_agent_recipe must have a real body."""
         from beagle.infrastructure.mcp_utility_server import (
             get_agent_recipe,
@@ -642,7 +712,7 @@ class TestArxivAtomParsingRegression:
 </feed>"""
 
     @pytest.mark.asyncio
-    async def test_self_closing_title_and_id_return_json(self):
+    async def test_self_closing_title_and_id_return_json(self) -> None:
         """A self-closing <title/> and <id/> must not raise AttributeError."""
         from beagle.infrastructure.tools._impl import arxiv_search
 
@@ -653,13 +723,13 @@ class TestArxivAtomParsingRegression:
                 return None
 
         class _FakeClient:
-            async def __aenter__(self):
+            async def __aenter__(self) -> Any:
                 return self
 
-            async def __aexit__(self, *_exc):
+            async def __aexit__(self, *_exc: Any) -> bool:
                 return False
 
-            async def get(self, *_args, **_kwargs):
+            async def get(self, *_args: Any, **_kwargs: Any) -> Any:
                 return _FakeResponse()
 
         with patch("httpx.AsyncClient", return_value=_FakeClient()):

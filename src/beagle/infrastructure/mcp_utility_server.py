@@ -70,7 +70,15 @@ except ImportError:
             return _d
 
         def run(self, **_kw: object) -> None:
-            pass
+            # Fail closed: the real FastMCP.run() serves the tool surface and
+            # blocks. A no-op stub let the server print nothing, serve nothing
+            # and exit 0 on a host without the `mcp` package, which reads as a
+            # successful start to any supervisor. Refuse instead.
+            raise RuntimeError(
+                "beagle's MCP utility server cannot start: the 'mcp' package is "
+                "not installed. Install it (uv pip install mcp) or run the "
+                "developer extension without the Beagle MCP surface."
+            )
 
     class Context:  # type: ignore[no-redef]
         """Stub Context for environments without mcp installed."""
@@ -170,6 +178,7 @@ def get_correlation_id() -> str:
 
 # ── Workflow dependency imports ──────────────────────────────────────────────
 
+from beagle.config._config_path import find_recipes_dir  # ruff: ignore[E402]
 from beagle.config.config import get_config  # ruff: ignore[E402]
 from beagle.core.graph import run_workflow  # ruff: ignore[E402]
 from beagle.core.router import (  # ruff: ignore[E402]
@@ -185,7 +194,6 @@ from beagle.cost_tracker import (  # ruff: ignore[E402]
     estimate_tokens_agnostic,
 )
 from beagle.infrastructure.mcp_common import (  # ruff: ignore[E402]
-    _metrics,
     get_metrics_summary,
     record_metric,
 )
@@ -194,7 +202,6 @@ from beagle.security import (  # ruff: ignore[E402]
     validate_file_path,
     validate_query,
 )
-from beagle.utils.env_manager import get_workspace_root  # ruff: ignore[E402]
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Code Tools — file_discovery, code_context
@@ -1309,15 +1316,19 @@ async def get_agent_recipe(agent_name: str) -> str:
             }
         )
 
-    workspace = get_workspace_root()
-    recipe_path = (workspace / "recipes" / f"{agent_name}.xml").resolve()
+    # Recipes are OPERATOR config, not package data: resolve them through the
+    # canonical config resolver, never via get_workspace_root(). With
+    # WORKSPACE_ROOT unset, get_workspace_root() falls back to the installed
+    # PACKAGE dir, where only auto-generated stubs live — so every authored
+    # recipe was invisible and the stubs were served in their place.
+    recipes_dir = find_recipes_dir().resolve()
+    recipe_path = (recipes_dir / f"{agent_name}.xml").resolve()
 
     # Ensure resolved path is still under recipes/ (prevent traversal via symlinks).
     # ``Path.relative_to`` raises ``ValueError`` if ``recipe_path`` is outside
     # ``recipes_dir`` (audit S3, v13.17.0) — the previous ``str.startswith`` check
     # had a symlink-bypass vector where a path of the form ``recipes/../etc/passwd``
     # could be coerced to start with the un-resolved ``recipes/`` prefix.
-    recipes_dir = (workspace / "recipes").resolve()
     try:
         recipe_path.relative_to(recipes_dir)
     except ValueError:
@@ -1330,7 +1341,7 @@ async def get_agent_recipe(agent_name: str) -> str:
         )
 
     if not recipe_path.exists():
-        available = [p.stem for p in (workspace / "recipes").glob("*.xml")]
+        available = [p.stem for p in recipes_dir.glob("*.xml")]
         return json.dumps(
             {
                 "status": "error",
@@ -1401,9 +1412,9 @@ def _list_agents_impl() -> str:
     except (OSError, ValueError, RuntimeError, ImportError) as e:
         logger.debug(f"Could not load agents from config: {e}")
 
-    # 2. Load agents from recipes/ (supplementary, doesn't override agents.toml)
-    workspace = get_workspace_root()
-    recipes_dir = workspace / "recipes"
+    # 2. Load agents from recipes/ (supplementary, doesn't override agents.toml).
+    #    Operator config — resolved via find_recipes_dir(), not the package dir.
+    recipes_dir = find_recipes_dir()
 
     for recipe_path in sorted(recipes_dir.glob("*.xml")):
         name = recipe_path.stem
@@ -1706,96 +1717,6 @@ async def get_metrics() -> str:
     return json.dumps(get_metrics_summary(), indent=2)
 
 
-@mcp.tool()
-async def health_check() -> str:
-    """Perform a comprehensive health check of the workflow server.
-
-    Checks:
-    - MCP server connectivity
-    - Workflow loader availability
-    - Config accessibility
-    - Memory usage
-
-    Returns:
-        JSON with health status for each component.
-
-    """
-    _check_mcp_rate_limit()
-    correlation_id = set_correlation_id()
-    start_time = time.monotonic()
-    logger.info(f"[{correlation_id}] Health check initiated")
-
-    health = {
-        "status": "healthy",
-        "timestamp": time.time(),
-        "correlation_id": correlation_id,
-        "checks": {},
-    }
-
-    # Check 1: Config loading
-    try:
-        config = get_config()
-        health["checks"]["config"] = {  # type: ignore[index]
-            "status": "ok",
-            "provider": config.goose.provider,
-            "model": config.goose.default_model,
-        }
-    except (OSError, ValueError, RuntimeError, ImportError) as e:
-        health["checks"]["config"] = {"status": "error", "message": str(e)}  # type: ignore[index]
-        health["status"] = "degraded"
-
-    # Check 2: Workflow loader
-    try:
-        workflows = list_workflows()
-        health["checks"]["workflows"] = {  # type: ignore[index]
-            "status": "ok",
-            "count": len(workflows),
-        }
-    except (OSError, ValueError, RuntimeError, ImportError) as e:
-        health["checks"]["workflows"] = {"status": "error", "message": str(e)}  # type: ignore[index]
-        health["status"] = "degraded"
-
-    # Check 3: Router
-    try:
-        routes = list_routable_workflows()
-        health["checks"]["router"] = {  # type: ignore[index]
-            "status": "ok",
-            "routable_workflows": len(routes),
-        }
-    except (OSError, ValueError, RuntimeError, ImportError) as e:
-        health["checks"]["router"] = {"status": "error", "message": str(e)}  # type: ignore[index]
-        health["status"] = "degraded"
-
-    # Check 4: Memory usage
-    try:
-        import resource
-
-        mem_usage = resource.getrusage(resource.RUSAGE_SELF)
-        health["checks"]["memory"] = {  # type: ignore[index]
-            "status": "ok",
-            "max_rss_mb": round(mem_usage.ru_maxrss / 1024, 2),
-            "shared_mb": round(mem_usage.ru_ixrss / 1024, 2),
-            "unshared_mb": round(mem_usage.ru_idrss / 1024, 2),
-        }
-    except (OSError, ValueError, ImportError) as e:
-        health["checks"]["memory"] = {"status": "unavailable", "message": str(e)}  # type: ignore[index]
-
-    # Check 5: Metrics
-    health["checks"]["metrics"] = {  # type: ignore[index]
-        "status": "ok",
-        "total_requests": _metrics["requests"]["total"],
-        "success_rate": round(
-            _metrics["requests"]["success"] / max(_metrics["requests"]["total"], 1) * 100,
-            2,
-        ),
-    }
-
-    duration = time.monotonic() - start_time
-    health["checks"]["health_check_latency"] = f"{duration:.4f}s"  # type: ignore[index]
-    record_metric("health_check", duration, success=True)
-    logger.info(f"[{correlation_id}] Health check completed in {duration:.4f}s: {health['status']}")
-
-    return json.dumps(health, indent=2)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2042,6 +1963,7 @@ from beagle.infrastructure.tools._impl import (  # ruff: ignore[E402]
     check_and_fold_context,
     code_search,
     enforce_post_final_answer_fold,
+    health_check,
     post_compaction_rehydrate,
     query_fold,
     read_session_state,
@@ -2056,6 +1978,7 @@ mcp.tool()(query_fold)
 mcp.tool()(report_context_usage)
 mcp.tool()(check_and_fold_context)
 mcp.tool()(enforce_post_final_answer_fold)
+mcp.tool()(health_check)
 mcp.tool()(post_compaction_rehydrate)
 mcp.tool()(read_session_state)
 mcp.tool()(code_search)

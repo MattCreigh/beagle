@@ -51,9 +51,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger("Beagle.infrastructure.mcp_rag_server")
 
-# Stale backup warning
+# Stale backup warning.
+# <invariant>
+# Test for CONTENTS, not existence: backup_dir() creates the directory as a
+# side effect of resolving it, so `exists()` is True the moment it is called
+# and this warning fired on every single import regardless of whether any
+# backup was present. An always-on warning carries no signal and trains
+# readers to ignore the log.
+# </invariant>
 _backup_path = Path(backup_dir())
-if _backup_path.exists():
+if _backup_path.is_dir() and any(_backup_path.iterdir()):
     logger.warning(
         "Stale RAG backup found at %s — consider removing if no rollback needed",
         _backup_path,
@@ -1139,6 +1146,35 @@ async def rag_search(query: str, max_hops: int = 1, top_k: int = 5) -> str:
                 logger.warning("[Vector] LanceDB table or embedding model unavailable")
 
             if not semantic_anchors:
+                # <invariant>
+                # "No matches" and "the index is destroyed" must never share a
+                # response. A torn dataset (manifest referencing absent
+                # fragment files) yields zero candidates WITHOUT raising, so
+                # returning no_results here told every caller the corpus was
+                # empty while the real cause was a broken index. Probe before
+                # answering; the probe only runs on the empty path, so a
+                # healthy search never pays for it.
+                # </invariant>
+                from .hotswap_ingest import _live_lance_is_healthy
+
+                table_path = Path(lancedb_uri()) / f"{LANCE_TABLE_NAME}.lance"
+                if _lance_tbl is not None and not _live_lance_is_healthy(table_path):
+                    logger.error(
+                        "[Vector] Index is TORN — returning error, not no_results"
+                    )
+                    return json.dumps(
+                        {
+                            "status": "error",
+                            "code": "INDEX_CORRUPT",
+                            "error": (
+                                "RAG index is unreadable: the manifest reports "
+                                "rows but the dataset fails to scan (missing "
+                                "fragment files). This is NOT an empty corpus. "
+                                "Re-ingest to rebuild."
+                            ),
+                            "data": [],
+                        }
+                    )
                 return json.dumps({"status": "no_results", "data": []})
 
             # ── Phase 2: Graph Traversal (Kùzu) ───────────────────────────────
@@ -1710,7 +1746,12 @@ async def health_check() -> str:
     - Kùzu graph database connectivity
     - Embedding model availability
     - Cache status
-    - Memory usage
+    - Memory usage (ru_maxrss; shared/unshared RSS are unused on Linux)
+    - Request metrics
+
+    Every sub-check is guarded: a failing probe yields a ``status`` of
+    ``error`` (or ``unavailable``) and degrades the top-level status. The
+    tool never raises — that is the entire point of a health check.
 
     Returns:
         JSON with health status for each component.
@@ -1734,11 +1775,36 @@ async def health_check() -> str:
         init_connections()
         if _lance_tbl is not None:
             count = _lance_tbl.count_rows()
-            health["checks"]["lancedb"] = {  # type: ignore[index]
-                "status": "ok",
-                "table": "ast_code_chunks",
-                "row_count": count,
-            }
+            # <invariant>
+            # count_rows() reads the MANIFEST only. A torn dataset — manifest
+            # referencing fragment files that are absent from data/ — counts
+            # rows happily and then explodes on any scan, so counting alone
+            # reports a destroyed index as "ok". The scan probe is the only
+            # thing that distinguishes the two. Reuses the proven probe from
+            # hotswap_ingest (imported lazily: hotswap_ingest imports this
+            # module back).
+            # </invariant>
+            from .hotswap_ingest import _live_lance_is_healthy
+
+            table_path = Path(lancedb_uri()) / f"{LANCE_TABLE_NAME}.lance"
+            if _live_lance_is_healthy(table_path):
+                health["checks"]["lancedb"] = {  # type: ignore[index]
+                    "status": "ok",
+                    "table": LANCE_TABLE_NAME,
+                    "row_count": count,
+                }
+            else:
+                health["checks"]["lancedb"] = {  # type: ignore[index]
+                    "status": "error",
+                    "table": LANCE_TABLE_NAME,
+                    "row_count": count,
+                    "message": (
+                        "Index is TORN: the manifest reports rows but the "
+                        "dataset fails to scan (missing fragment files). "
+                        "Search returns nothing. Re-ingest to rebuild."
+                    ),
+                }
+                health["status"] = "unhealthy"
         else:
             health["checks"]["lancedb"] = {  # type: ignore[index]
                 "status": "warning",
@@ -1770,9 +1836,15 @@ async def health_check() -> str:
     # Check 3: Embeddings
     try:
         if _embed_model is not None:
+            # Report the model actually loaded. The previous hardcoded
+            # "nomic-embed-code" string was reported regardless of what was
+            # running, so health advertised a model that is not even
+            # installed while the index was built with another one.
+            identity: dict = getattr(_embed_model, "identity", lambda: {})()
             health["checks"]["embeddings"] = {  # type: ignore[index]
                 "status": "ok",
-                "model": "nomic-embed-code",
+                "model": identity.get("model")
+                or getattr(_embed_model, "model_name", "unknown"),
             }
         else:
             health["checks"]["embeddings"] = {  # type: ignore[index]
@@ -1784,13 +1856,18 @@ async def health_check() -> str:
         health["checks"]["embeddings"] = {"status": "error", "message": str(e)}  # type: ignore[index]
         health["status"] = "unhealthy"
 
-    # Check 4: Cache status
-    health["checks"]["cache"] = {  # type: ignore[index]
-        "status": "ok",
-        "entries": len(_RAG_CACHE),
-        "max_size": _RAG_CACHE_MAX_SIZE,
-        "utilization_pct": round(len(_RAG_CACHE) / _RAG_CACHE_MAX_SIZE * 100, 1),
-    }
+    # Check 4: Cache status — guarded; a zero capacity must not divide-by-zero.
+    try:
+        max_size = int(_RAG_CACHE_MAX_SIZE) or 1
+        health["checks"]["cache"] = {  # type: ignore[index]
+            "status": "ok",
+            "entries": len(_RAG_CACHE),
+            "max_size": _RAG_CACHE_MAX_SIZE,
+            "utilization_pct": round(len(_RAG_CACHE) / max_size * 100, 1),
+        }
+    except Exception as e:  # ruff: ignore[BLE001]  # broad catch intentional: a health check must never raise
+        health["checks"]["cache"] = {"status": "error", "message": str(e)}  # type: ignore[index]
+        health["status"] = "unhealthy"
 
     # Check 5: Memory usage
     try:
@@ -1798,24 +1875,63 @@ async def health_check() -> str:
         health["checks"]["memory"] = {  # type: ignore[index]
             "status": "ok",
             "max_rss_mb": round(mem_usage.ru_maxrss / 1024, 2),
-            "shared_mb": round(mem_usage.ru_ixrss / 1024, 2),
-            "unshared_mb": round(mem_usage.ru_idrss / 1024, 2),
         }
     except Exception as e:  # ruff: ignore[BLE001]  # broad catch intentional
         health["checks"]["memory"] = {"status": "unavailable", "message": str(e)}  # type: ignore[index]
+        health["status"] = "degraded"
 
-    # Check 6: Metrics
-    health["checks"]["metrics"] = {  # type: ignore[index]
-        "status": "ok",
-        "total_requests": _metrics["requests"]["total"],
-        "success_rate": round(
-            _metrics["requests"]["success"] / max(_metrics["requests"]["total"], 1) * 100,
-            2,
-        ),
-    }
+    # Check 6: Metrics — guarded; a malformed metrics dict must degrade, not raise.
+    try:
+        requests = _metrics.get("requests", {})
+        total = int(requests.get("total", 0))
+        success = int(requests.get("success", 0))
+        health["checks"]["metrics"] = {  # type: ignore[index]
+            "status": "ok",
+            "total_requests": total,
+            # Undefined (not 0 %) when no request has been observed yet.
+            "success_rate": round(success / total * 100, 2) if total else None,
+        }
+    except Exception as e:  # ruff: ignore[BLE001]  # broad catch intentional: a health check must never raise
+        health["checks"]["metrics"] = {"status": "error", "message": str(e)}  # type: ignore[index]
+        health["status"] = "degraded"
+
+    # Check 7: Index freshness — guarded; staleness must never raise.
+    # <invariant>
+    # A stale index is a REPORTABLE condition, not a background detail. The
+    # auto-reingest runs in a thread that is abandoned at process exit
+    # (BEAGLE_REINGEST_EXIT_WAIT_SECONDS, default 120s), so a corpus whose
+    # full ingest takes longer than that never completes and never promotes
+    # — silently, forever. Without this check, health reported "ok" while
+    # the index had not been successfully rebuilt in over a week.
+    # </invariant>
+    try:
+        from ..context.rag_staleness import get_staleness_tracker
+
+        tracker = get_staleness_tracker()
+        age_days = round(tracker.last_reingested_age / 86400.0, 2)
+        stale = bool(tracker.is_stale)
+        health["checks"]["freshness"] = {  # type: ignore[index]
+            "status": "warning" if stale else "ok",
+            "stale": stale,
+            "last_successful_reingest_age_days": age_days,
+        }
+        if stale:
+            health["checks"]["freshness"]["message"] = (  # type: ignore[index]
+                f"Index has not been successfully re-ingested for "
+                f"{age_days} days. Re-ingest to refresh."
+            )
+            if health["status"] == "healthy":
+                health["status"] = "degraded"
+    except Exception as e:  # ruff: ignore[BLE001]  # broad catch intentional: a health check must never raise
+        health["checks"]["freshness"] = {  # type: ignore[index]
+            "status": "unavailable",
+            "message": str(e),
+        }
 
     duration = time.monotonic() - start_time
-    health["checks"]["health_check_latency"] = f"{duration:.4f}s"  # type: ignore[index]
+    # Latency lives at top level: every entry in ``checks`` is a dict carrying
+    # a ``status``, so consumers may iterate ``checks[*]["status"]`` safely.
+    health["latency"] = f"{duration:.4f}s"
     record_metric("health_check", duration, success=True)
     logger.info(
         f"[{correlation_id}] RAG health check completed in {duration:.4f}s: {health['status']}"
@@ -1885,6 +2001,38 @@ def _execute_graph_query(cypher: str, parameters: dict | None = None) -> list[di
         return []
 
 
+def _dedupe_part_rows(rows: list[dict]) -> list[dict]:
+    """Collapse "<name>_partN" chunk names back to the real function name.
+
+    An oversized function is indexed as several "_partN" chunks, so a graph
+    traversal can return the same logical caller more than once and under a
+    name that does not exist in the source. Strip the suffix and drop the
+    duplicates, preserving order.
+
+    Args:
+        rows: Raw rows from :func:`_execute_graph_query`.
+
+    Returns:
+        Rows with part suffixes removed and duplicates collapsed.
+
+    """
+    seen: set[str] = set()
+    out: list[dict] = []
+    for row in rows:
+        values = row.get("row", [])
+        if values:
+            base, sep, suffix = str(values[0]).rpartition("_part")
+            if sep and base and suffix.isdigit():
+                values = [base, *values[1:]]
+                row = {**row, "row": values}
+        key = "\x00".join(str(v) for v in values)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(row)
+    return out
+
+
 @mcp.tool()
 async def graph_callers(function_name: str) -> str:
     """Find all functions that call the given function.
@@ -1901,17 +2049,26 @@ async def graph_callers(function_name: str) -> str:
     safe_hops = _safe_cypher_int(max_hops, "max_graph_hops", 1, 10)
     safe_limit = _safe_cypher_int(max_results, "max_graph_results", 1, 100)
 
+    # An oversized function is indexed as "<name>_part0", "<name>_part1", ...
+    # so an exact-name match misses every split function and returns [] —
+    # indistinguishable from "nothing calls it". Match the bare name OR its
+    # part-suffixed chunks. Parameterised (never interpolated) so a crafted
+    # function_name cannot inject Cypher or a regex.
     query = f"""
         MATCH (caller:ASTNode)-[r*1..{safe_hops}]->(callee:ASTNode)
-        WHERE callee.name = $name
+        WHERE (callee.name = $name OR starts_with(callee.name, $part_prefix))
           AND callee.node_type = 'function'
           AND caller.node_type = 'function'
         RETURN DISTINCT caller.name AS caller_name,
                caller.filepath AS filepath
         LIMIT {safe_limit}
     """
-    rows = _execute_graph_query(query, {"name": function_name})
-    return json.dumps({"function": function_name, "callers": rows[:max_results]})
+    rows = _execute_graph_query(
+        query, {"name": function_name, "part_prefix": f"{function_name}_part"}
+    )
+    return json.dumps(
+        {"function": function_name, "callers": _dedupe_part_rows(rows)[:max_results]}
+    )
 
 
 @mcp.tool()
@@ -1930,17 +2087,22 @@ async def graph_callees(function_name: str) -> str:
     safe_hops = _safe_cypher_int(max_hops, "max_graph_hops", 1, 10)
     safe_limit = _safe_cypher_int(max_results, "max_graph_results", 1, 100)
 
+    # Same split-chunk handling as graph_callers() — see the note there.
     query = f"""
         MATCH (caller:ASTNode)-[r*1..{safe_hops}]->(callee:ASTNode)
-        WHERE caller.name = $name
+        WHERE (caller.name = $name OR starts_with(caller.name, $part_prefix))
           AND caller.node_type = 'function'
           AND callee.node_type = 'function'
         RETURN DISTINCT callee.name AS callee_name,
                callee.filepath AS filepath
         LIMIT {safe_limit}
     """
-    rows = _execute_graph_query(query, {"name": function_name})
-    return json.dumps({"function": function_name, "callees": rows[:max_results]})
+    rows = _execute_graph_query(
+        query, {"name": function_name, "part_prefix": f"{function_name}_part"}
+    )
+    return json.dumps(
+        {"function": function_name, "callees": _dedupe_part_rows(rows)[:max_results]}
+    )
 
 
 @mcp.tool()

@@ -129,8 +129,8 @@ def _get_staging_dir() -> str:
     return tempfile.gettempdir()
 
 
-def _ingest_cache_path(target_dir: str) -> Path:
-    """Per-target incremental-cache path under the Beagle data root.
+def _ingest_cache_path(target_dir: str, db_root_path: str | None = None) -> Path:
+    """Per-target incremental-cache path under the data root.
 
     v13.22.5: relocated OUT of the target directory. The cache is runtime
     state, not corpus — keeping it beside the indexed sources meant any
@@ -138,13 +138,71 @@ def _ingest_cache_path(target_dir: str) -> Path:
     full re-parse + re-embed on the next ingest (2026-08-25 render-hints
     heat incident). Keyed by a digest of the resolved target path so
     several codebases sharing one data root never collide.
+
+    <invariant>
+    The cache claims "these files are already in the destination DB". That
+    claim is only trustworthy if the destination actually HOLDS them, so it
+    is validated against the destination's row count by
+    :func:`_cache_matches_destination` before use — NOT by putting the
+    destination in the key. Keying by destination would break the hotswap
+    path, whose staging root is deliberately seeded from live and so
+    legitimately shares the live cache.
+    </invariant>
+
+    Args:
+        target_dir: Directory being ingested.
+        db_root_path: Accepted for call-site symmetry; the key is per-target.
+
+    Returns:
+        Path to the cache file for this target.
+
     """
     resolved = str(Path(target_dir).resolve())
     digest = hashlib.sha256(resolved.encode()).hexdigest()[:16]
     return get_data_root() / f".beagle_ingest_cache_{digest}.json"
 
 
-def _load_ingest_cache(target_dir: str) -> dict[str, dict[str, str]]:
+def _cache_matches_destination(
+    cache: dict[str, dict[str, str]], db_root_path: str | None
+) -> bool:
+    """Whether the destination DB plausibly contains what *cache* claims.
+
+    <invariant>
+    An incremental cache is a claim about the DESTINATION's contents. Using
+    it against a destination that does not hold those rows makes every file
+    look "unchanged", so the ingest writes almost nothing and produces a
+    truncated corpus that still passes every scan and health probe — a
+    rebuild into a fresh db_root yielded 10 files out of 794 this way.
+    A destination that is missing or empty can never satisfy a non-empty
+    cache, so the cache is discarded and the ingest runs in full.
+    </invariant>
+
+    Args:
+        cache: Loaded incremental cache.
+        db_root_path: Destination database root; None means the default root.
+
+    Returns:
+        True when the cache may be trusted for this destination.
+
+    """
+    if not cache:
+        return True  # Nothing claimed — nothing to contradict.
+    try:
+        import lancedb
+
+        table_dir = Path(_get_lancedb_uri(db_root_path))
+        if not (table_dir / f"{LANCE_TABLE_NAME}.lance").exists():
+            return False
+        rows = lancedb.connect(str(table_dir)).open_table(LANCE_TABLE_NAME).count_rows()
+    except Exception as exc:  # ruff: ignore[BLE001]  # broad catch intentional
+        logger.warning("[Incremental] Destination probe failed (%s) — forcing full ingest", exc)
+        return False
+    return rows > 0
+
+
+def _load_ingest_cache(
+    target_dir: str, db_root_path: str | None = None
+) -> dict[str, dict[str, str]]:
     """Load the incremental ingestion cache for *target_dir*.
 
     Reads the data-root location written by v13.22.5+; falls back to the
@@ -156,7 +214,7 @@ def _load_ingest_cache(target_dir: str) -> dict[str, dict[str, str]]:
         Dict of {file_path: {mtime, hash}} for previously ingested files.
 
     """
-    cache_path = _ingest_cache_path(target_dir)
+    cache_path = _ingest_cache_path(target_dir, db_root_path)
     if cache_path.exists():
         try:
             return json.loads(cache_path.read_text(encoding="utf-8"))
@@ -172,9 +230,11 @@ def _load_ingest_cache(target_dir: str) -> dict[str, dict[str, str]]:
     return {}
 
 
-def _save_ingest_cache(target_dir: str, cache: dict[str, dict[str, str]]) -> None:
+def _save_ingest_cache(
+    target_dir: str, cache: dict[str, dict[str, str]], db_root_path: str | None = None
+) -> None:
     """Save the incremental ingestion cache to the data-root location."""
-    cache_path = _ingest_cache_path(target_dir)
+    cache_path = _ingest_cache_path(target_dir, db_root_path)
     tmp_path = cache_path.with_suffix(".json.tmp")
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -799,6 +859,22 @@ def extract_relations(chunks: list[ASTChunk]) -> list[ASTRelation]:
     for chunk in chunks:
         if chunk.node_name and chunk.node_name != "module_preamble":
             name_to_id[chunk.node_name] = chunk.chunk_id
+
+    # <invariant>
+    # An oversized node is split by _split_oversized_node() into
+    # "<name>_part0", "<name>_part1", ... so the BARE name is absent from
+    # name_to_id. Every call site writes the bare name, so each resolution
+    # below silently failed and the edge was dropped: a function large
+    # enough to be split lost all of its inbound CALLS edges, and
+    # graph_callers() then returned [] — indistinguishable from "nothing
+    # calls it". Alias the bare name to part0 so call sites resolve.
+    # Real nodes always win: an alias never overwrites an existing entry.
+    # </invariant>
+    for chunk in chunks:
+        name = chunk.node_name or ""
+        base, sep, suffix = name.rpartition("_part")
+        if sep and base and suffix.isdigit() and base not in name_to_id:
+            name_to_id[base] = name_to_id.get(f"{base}_part0", chunk.chunk_id)
 
     for chunk in chunks:
         # CONTAINS: parent→child
@@ -1763,7 +1839,14 @@ def ingest(
     ingest_cache: dict[str, dict[str, str]] = {}
     use_incremental = bool(_load_hardware_config().get("incremental_ingest", True))
     if use_incremental:
-        ingest_cache = _load_ingest_cache(str(target))
+        ingest_cache = _load_ingest_cache(str(target), db_root_path)
+        if not _cache_matches_destination(ingest_cache, db_root_path):
+            logger.warning(
+                "[Incremental] Destination is empty/missing but cache claims "
+                "%d files — discarding cache and ingesting in full",
+                len(ingest_cache),
+            )
+            ingest_cache = {}
         logger.info(f"[Incremental] Cache has {len(ingest_cache)} entries")
 
     logger.info(f"CAST Ingestion Pipeline starting for: {target}")
@@ -2047,7 +2130,7 @@ def ingest(
 
     # Save incremental cache
     if use_incremental:
-        _save_ingest_cache(str(target), ingest_cache)
+        _save_ingest_cache(str(target), ingest_cache, db_root_path)
 
     # B-4 (audit v13.22.1): record the delta-engine state so the next run can
     # compute a real diff. `update_state_after_ingestion` and

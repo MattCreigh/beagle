@@ -462,10 +462,15 @@ class BeagleDAGNode(DAGNode):
 
         # Load the skill recipe content
         # Uses safe_file_ops to auto-create missing recipes instead of failing
-        from ..utils.env_manager import get_workspace_root
+        # Recipes are operator config: get_recipes_dir() resolves them through
+        # the canonical config resolver. Building the path from
+        # get_workspace_root() pointed into site-packages under a wheel
+        # install, so no authored recipe was ever found and a stub was
+        # auto-generated in its place.
+        from ..utils.env_manager import get_recipes_dir
         from ..utils.safe_file_ops import ensure_recipe_exists
 
-        recipes_dir = get_workspace_root() / "recipes"
+        recipes_dir = get_recipes_dir()
         recipe_path = recipes_dir / f"{self.skill_name}.xml"
         recipe_path = ensure_recipe_exists(recipe_path)
         recipe_content = recipe_path.read_text(encoding="utf-8")

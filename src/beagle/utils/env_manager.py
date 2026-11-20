@@ -179,8 +179,27 @@ def build_goose_env(
 
 
 def get_recipes_dir() -> Path:
-    """Get the recipes directory path."""
-    return get_workspace_root() / "recipes"
+    """Get the recipes directory path.
+
+    <invariant>
+    Recipes are OPERATOR config, so they resolve through the canonical
+    config resolver — never through get_workspace_root(), which under a
+    wheel install points into site-packages (the same trap documented on
+    get_output_dir below). Resolving here meant the agent execution path
+    (core.nodes, bridges.llm_node, core.agent_spawner) looked for recipes
+    inside the installed package, found none, and had
+    ensure_recipe_exists() silently auto-generate a stub prompt — so every
+    agent ran on "You are an AI agent role-playing as X" instead of its
+    authored recipe, with no error anywhere.
+    </invariant>
+
+    Returns:
+        The directory holding agent recipe files.
+
+    """
+    from beagle.config._config_path import find_recipes_dir
+
+    return find_recipes_dir()
 
 
 def get_output_dir() -> Path:

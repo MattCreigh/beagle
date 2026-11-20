@@ -193,24 +193,42 @@ def reload_registry() -> None:
 
     merged_presets: dict[str, ModelPreset] = {}
     merged_bundles: dict[str, PresetBundle] = {}
+
+    # <invariant>
+    # Overriding an earlier card is the DOCUMENTED mechanism for selecting a
+    # fleet: presets/_index.toml states "[meta].load_order controls which
+    # fleet card wins when multiple cards define the same roles. The LAST
+    # card in load_order wins". Logging each such override at WARNING made a
+    # correct, intentional configuration emit 15 warnings on every process
+    # start, which trains operators to ignore warnings. An override by the
+    # LAST card is the configured outcome and is logged at debug; an
+    # override by any earlier card is genuinely ambiguous (its value is
+    # about to be replaced again) and still warns.
+    # </invariant>
+    winning_card = card_paths[-1] if card_paths else None
+
+    def _note_override(kind: str, name: str, card_path: Path) -> None:
+        if card_path == winning_card:
+            logger.debug("%s '%s' resolved from %s (active card)", kind, name, card_path.name)
+        else:
+            logger.warning(
+                "%s '%s' in %s overrides a previous definition and is itself "
+                "superseded by a later card",
+                kind,
+                name,
+                card_path.name,
+            )
+
     for card_path in card_paths:
         data = _load_toml(card_path)
         presets, bundles = _parse_presets(data)
         for name, preset in presets.items():
             if name in merged_presets:
-                logger.warning(
-                    "preset role '%s' in %s overrides a previous definition",
-                    name,
-                    card_path.name,
-                )
+                _note_override("preset role", name, card_path)
             merged_presets[name] = preset
         for name, bundle in bundles.items():
             if name in merged_bundles:
-                logger.warning(
-                    "bundle '%s' in %s overrides a previous definition",
-                    name,
-                    card_path.name,
-                )
+                _note_override("bundle", name, card_path)
             merged_bundles[name] = bundle
 
     # Validate against the new locals before committing to _store (F4/F5).

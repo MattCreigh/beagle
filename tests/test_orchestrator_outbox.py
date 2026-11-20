@@ -151,3 +151,26 @@ def test_run_calls_module_get_outbox_not_instance_method(
     with pytest.raises(RuntimeError, match="stop iteration"):
         asyncio.run(orchestrator._run_inner())
     assert calls == [sentinel], "module _get_outbox was never called"
+
+
+class TestOutboxSoftFailure:
+    """A Redis outage is a soft failure, not a workflow abort (F4)."""
+
+    def test_soft_exceptions_include_redis_error(self) -> None:
+        from beagle.fault_recovery import outbox as ob
+
+        redis_error = pytest.importorskip("redis.exceptions").RedisError
+        assert redis_error in ob._SOFT_EXCEPTIONS, (
+            "RedisError derives from Exception, not OSError; without it in the "
+            "tuple a Redis outage escapes the best-effort handler"
+        )
+
+    def test_write_pending_returns_none_when_redis_is_down(self) -> None:
+        import asyncio
+
+        from beagle.fault_recovery import outbox as ob
+
+        # Port 1 is never a Redis server: the connect is refused immediately.
+        client = ob.OutboxClient(redis_url="redis://127.0.0.1:1")
+        result = asyncio.run(client.write_pending("wf-1", "node-1", "dag-1"))
+        assert result is None

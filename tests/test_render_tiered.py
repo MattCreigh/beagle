@@ -13,6 +13,7 @@ tests pin:
 
 from __future__ import annotations
 
+import re
 import tomllib
 import xml.etree.ElementTree as ET
 
@@ -33,9 +34,21 @@ def tiered_xml(renderer: GooseTopOfMindRenderer) -> str:
     return renderer._render_tiered_xml(guides, None)
 
 
+def _strip_leading_prolog(xml_text: str) -> str:
+    """Remove a document-leading XML comment, and only that one.
+
+    The previous form — ``xml_text.split("-->", 1)[1]`` — fired on the FIRST
+    ``-->`` anywhere in the document. Once the renderer stopped emitting a
+    prolog comment the guard still matched an inner comment and deleted the
+    root element with it, so ElementTree reported "junk after document
+    element". Anchor the strip at position 0 and leave everything else alone.
+    """
+    return re.sub(r"\A\s*<!--.*?-->", "", xml_text, count=1, flags=re.DOTALL)
+
+
 def test_tiered_is_well_formed(tiered_xml: str) -> None:
-    # strip the leading XML comment so ET has a single root
-    body = tiered_xml.split("-->", 1)[1] if "-->" in tiered_xml else tiered_xml
+    # strip a leading XML comment so ET has a single root
+    body = _strip_leading_prolog(tiered_xml)
     root = ET.fromstring(body)
     assert root.tag == "beagle_top_of_mind"
 

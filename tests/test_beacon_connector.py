@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import threading
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,7 +43,7 @@ def _make_record(agent_id: str) -> AgentRecord:
 
 
 @pytest.fixture
-def running_server(tmp_path: Path):
+def running_server(tmp_path: Path) -> Iterator[BeaconServer]:
     server = BeaconServer(tmp_path)
     server.start()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -53,18 +54,28 @@ def running_server(tmp_path: Path):
     thread.join(timeout=5)
 
 
-def _has_orpheus() -> bool:
+def _has_ring_transport() -> bool:
+    """True only when the whole optional ring transport is installed.
+
+    The transport needs BOTH packages: ``beacon_lib`` provides the codec
+    (``beacon/connector.py`` imports ``beacon_lib.codec.encode_signal``) and
+    ``orpheus`` provides the shared-memory ring. Gating on ``orpheus`` alone
+    let these tests run against the socket fallback, where no ring file is
+    ever created, and report assertion failures instead of skips.
+    """
     try:
+        import beacon_lib  # noqa: F401
         import orpheus  # noqa: F401
-        return True
     except ImportError:
         return False
+    return True
 
 
-# Ring fast-path tests exercise the optional proprietary orpheus transport;
-# they skip when the wheel is absent. Socket-fallback tests below still run.
+# Ring fast-path tests exercise the optional proprietary ring transport; they
+# skip when either wheel is absent. Socket-fallback tests below still run.
 _ring_skip = pytest.mark.skipif(
-    not _has_orpheus(), reason="orpheus (proprietary ring transport) not installed"
+    not _has_ring_transport(),
+    reason="ring transport (beacon_lib + orpheus) not installed",
 )
 
 
@@ -182,7 +193,7 @@ class TestSocketFallback:
         session.attach(_make_record(agent_id))
 
         class _FullRing:
-            def reserve(self):
+            def reserve(self) -> None:
                 return None
 
         session._ring._ring = _FullRing()

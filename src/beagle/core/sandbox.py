@@ -542,6 +542,61 @@ class MicroVMConfig:
         self.allow_fallback = allow_fallback
 
 
+def _build_launch_cmd(
+    *,
+    vm_id: str,
+    socket_path: str,
+    config_path: str,
+    fc_binary: str,
+    jailer_available: bool,
+    jailer_uid: int,
+    jailer_gid: int,
+) -> list[str]:
+    """Build the Firecracker (or jailer-wrapped Firecracker) argument vector.
+
+    Kept pure so the hardened argv is assertable in a test. The jailer flag
+    names are the difference between a sandbox that starts with a privilege
+    drop and one that exits on an unknown argument: the jailer takes
+    ``--exec-file``, not ``--exec-binary``.
+
+    Args:
+        vm_id: Jailer instance id (one per VM).
+        socket_path: Firecracker API socket path.
+        config_path: Path to the JSON VM configuration.
+        fc_binary: Path to the firecracker executable.
+        jailer_available: True when ``jailer`` is on PATH.
+        jailer_uid: Host uid the jailer process drops to.
+        jailer_gid: Host gid the jailer process drops to.
+
+    Returns:
+        Argument vector for ``create_subprocess_exec``.
+    """
+    if jailer_available:
+        return [
+            "jailer",
+            "--id",
+            vm_id,
+            "--exec-file",
+            fc_binary,
+            "--uid",
+            str(jailer_uid),
+            "--gid",
+            str(jailer_gid),
+            "--",
+            "--api-sock",
+            socket_path,
+            "--config-file",
+            config_path,
+        ]
+    return [fc_binary, "--api-sock", socket_path, "--config-file", config_path]
+
+
+# One writable rootfs image is shared by every VM (config.rootfs_path), so
+# concurrent guests would write the same ext4 image. Serialisation is what
+# makes the current drive layout safe; see MicroVMSandbox._run_in_microvm.
+_MICROVM_ROOTFS_LOCK = asyncio.Lock()
+
+
 class MicroVMSandbox:
     """Firecracker MicroVM sandbox for hardware-isolated code execution.
 
@@ -607,7 +662,23 @@ class MicroVMSandbox:
             Dict suitable for JSON serialization as Firecracker config.
 
         """
-        # Encode command into boot args for init script
+        # Encode command into boot args for the guest init script.
+        #
+        # The boot cmdline is one space-delimited string, so an argv element
+        # containing whitespace or a control character cannot be represented:
+        # it would split into extra tokens and the guest would execute a
+        # different argument vector than the caller asked for. Refuse instead
+        # of silently reinterpreting the command — a sandbox that runs
+        # something other than the requested argv is worse than one that
+        # refuses.
+        for _arg in command:
+            if not _arg:
+                raise ValueError("MicroVM command contains an empty argument")
+            if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in _arg):
+                raise ValueError(
+                    "MicroVM command argument is not representable in the kernel "
+                    f"command line (whitespace or control character): {_arg!r}"
+                )
         cmd_str = " ".join(command)
         boot_args = f"console=ttyS0 reboot=k panic=1 pci=off beagle.cmd={cmd_str}"
         return {
@@ -752,6 +823,27 @@ class MicroVMSandbox:
     async def _run_in_microvm(
         self, command: list[str], input_data: bytes | None = None
     ) -> tuple[bytes, bytes, int]:
+        """Run one command in a Firecracker VM, serialised on the shared rootfs.
+
+        Every VM mounts ``config.rootfs_path`` at the same host path and the
+        drive is opened read-write, so two concurrent guests would write one
+        ext4 image and corrupt it. This lock is the property that makes the
+        current drive layout safe. Lifting it requires giving each VM its own
+        image or a read-only root, not widening the lock.
+
+        Args:
+            command: argv to execute in the guest.
+            input_data: Bytes forwarded to the guest process.
+
+        Returns:
+            Tuple of (stdout, stderr, return_code).
+        """
+        async with _MICROVM_ROOTFS_LOCK:
+            return await self._run_in_microvm_unlocked(command, input_data)
+
+    async def _run_in_microvm_unlocked(
+        self, command: list[str], input_data: bytes | None = None
+    ) -> tuple[bytes, bytes, int]:
         """Execute command inside a Firecracker MicroVM.
 
         Creates a temporary VM, injects the command via boot args,
@@ -785,31 +877,15 @@ class MicroVMSandbox:
             fc_binary = shutil.which("firecracker") or "firecracker"
             _jailer_uid = int(os.environ.get("BEAGLE_SANDBOX_JAILER_UID", "1000"))
             _jailer_gid = int(os.environ.get("BEAGLE_SANDBOX_JAILER_GID", "1000"))
-            if shutil.which("jailer"):
-                launch_cmd = [
-                    "jailer",
-                    "--id",
-                    vm_id,
-                    "--exec-binary",
-                    fc_binary,
-                    "--uid",
-                    str(_jailer_uid),
-                    "--gid",
-                    str(_jailer_gid),
-                    "--",
-                    "--api-sock",
-                    socket_path,
-                    "--config-file",
-                    config_path,
-                ]
-            else:
-                launch_cmd = [
-                    fc_binary,
-                    "--api-sock",
-                    socket_path,
-                    "--config-file",
-                    config_path,
-                ]
+            launch_cmd = _build_launch_cmd(
+                vm_id=vm_id,
+                socket_path=socket_path,
+                config_path=config_path,
+                fc_binary=fc_binary,
+                jailer_available=bool(shutil.which("jailer")),
+                jailer_uid=_jailer_uid,
+                jailer_gid=_jailer_gid,
+            )
 
             # Launch Firecracker
             self._proc = await asyncio.create_subprocess_exec(

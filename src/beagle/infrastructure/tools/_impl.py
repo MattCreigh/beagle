@@ -36,6 +36,7 @@ logger = logging.getLogger("Beagle.mcp.utility._impl")
 _HAS_FD: bool | None = None
 
 # ── Workflow dependency imports ──────────────────────────────────────────────
+from beagle.config._config_path import find_recipes_dir  # ruff: ignore[E402]
 from beagle.core.router import (  # ruff: ignore[E402]
     list_routable_workflows,
     route_query,
@@ -58,9 +59,6 @@ from beagle.security import (  # ruff: ignore[E402]
     scrub_secrets,
     validate_file_path,
     validate_query_async,
-)
-from beagle.utils.env_manager import (  # ruff: ignore[E402]
-    get_workspace_root,
 )
 
 _limiter = RateLimiter()
@@ -1051,11 +1049,15 @@ async def get_agent_recipe(agent_name: str) -> str:
             }
         )
 
-    workspace = get_workspace_root()
-    recipe_path = (workspace / "recipes" / f"{agent_name}.xml").resolve()
+    # Recipes are OPERATOR config, not package data: resolve them through the
+    # canonical config resolver, never via get_workspace_root(). With
+    # WORKSPACE_ROOT unset, get_workspace_root() falls back to the installed
+    # PACKAGE dir, where only auto-generated stubs live — so every authored
+    # recipe was invisible and the stubs were served in their place.
+    recipes_dir = find_recipes_dir().resolve()
+    recipe_path = (recipes_dir / f"{agent_name}.xml").resolve()
 
     # Ensure resolved path is still under recipes/ (prevent traversal via symlinks)
-    recipes_dir = (workspace / "recipes").resolve()
     if not is_path_within(recipe_path, recipes_dir):
         return json.dumps(
             {
@@ -1066,7 +1068,7 @@ async def get_agent_recipe(agent_name: str) -> str:
         )
 
     if not recipe_path.exists():
-        available = [p.stem for p in (workspace / "recipes").glob("*.xml")]
+        available = [p.stem for p in recipes_dir.glob("*.xml")]
         return json.dumps(
             {
                 "status": "error",
@@ -1136,9 +1138,9 @@ def _list_agents_impl() -> str:
     except (ValueError, OSError, RuntimeError) as e:
         logger.debug(f"Could not load agents from config: {e}")
 
-    # 2. Load agents from recipes/ (supplementary, doesn't override agents.toml)
-    workspace = get_workspace_root()
-    recipes_dir = workspace / "recipes"
+    # 2. Load agents from recipes/ (supplementary, doesn't override agents.toml).
+    #    Operator config — resolved via find_recipes_dir(), not the package dir.
+    recipes_dir = find_recipes_dir()
 
     for recipe_path in sorted(recipes_dir.glob("*.xml")):
         name = recipe_path.stem
@@ -1212,10 +1214,15 @@ async def health_check() -> str:
     """Perform a comprehensive health check of the workflow server.
 
     Checks:
-    - MCP server connectivity
-    - Workflow loader availability
     - Config accessibility
-    - Memory usage
+    - Workflow loader availability
+    - Router availability
+    - Memory usage (ru_maxrss; shared/unshared RSS are unused on Linux)
+    - Request metrics
+
+    Every sub-check is guarded: a failing probe yields a ``status`` of
+    ``error`` (or ``unavailable``) and degrades the top-level status. The
+    tool never raises — that is the entire point of a health check.
 
     Returns:
         JSON with health status for each component.
@@ -1241,7 +1248,7 @@ async def health_check() -> str:
             "provider": config.goose.provider,
             "model": config.goose.default_model,
         }
-    except (ValueError, OSError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, ImportError) as e:
         health["checks"]["config"] = {"status": "error", "message": str(e)}
         health["status"] = "degraded"
 
@@ -1252,7 +1259,7 @@ async def health_check() -> str:
             "status": "ok",
             "count": len(workflows),
         }
-    except (ValueError, OSError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, ImportError) as e:
         health["checks"]["workflows"] = {"status": "error", "message": str(e)}
         health["status"] = "degraded"
 
@@ -1263,7 +1270,7 @@ async def health_check() -> str:
             "status": "ok",
             "routable_workflows": len(routes),
         }
-    except (ValueError, OSError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, ImportError) as e:
         health["checks"]["router"] = {"status": "error", "message": str(e)}
         health["status"] = "degraded"
 
@@ -1275,25 +1282,31 @@ async def health_check() -> str:
         health["checks"]["memory"] = {
             "status": "ok",
             "max_rss_mb": round(mem_usage.ru_maxrss / 1024, 2),
-            "shared_mb": round(mem_usage.ru_ixrss / 1024, 2),
-            "unshared_mb": round(mem_usage.ru_idrss / 1024, 2),
         }
-    except (ValueError, OSError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, ImportError) as e:
         health["checks"]["memory"] = {"status": "unavailable", "message": str(e)}
+        health["status"] = "degraded"
 
-    # Check 5: Metrics
-    _ms = get_metrics_summary()
-    health["checks"]["metrics"] = {
-        "status": "ok",
-        "total_requests": _ms["requests"]["total"],
-        "success_rate": round(
-            _ms["requests"]["success"] / max(_ms["requests"]["total"], 1) * 100,
-            2,
-        ),
-    }
+    # Check 5: Metrics — guarded; a failing summary must degrade, not raise.
+    try:
+        _ms = get_metrics_summary()
+        requests = _ms.get("requests", {})
+        total = int(requests.get("total", 0))
+        success = int(requests.get("success", 0))
+        health["checks"]["metrics"] = {
+            "status": "ok",
+            "total_requests": total,
+            # Undefined (not 0 %) when no request has been observed yet.
+            "success_rate": round(success / total * 100, 2) if total else None,
+        }
+    except Exception as e:  # ruff: ignore[BLE001]  # broad catch intentional: a health check must never raise
+        health["checks"]["metrics"] = {"status": "error", "message": str(e)}
+        health["status"] = "degraded"
 
     duration = time.monotonic() - start_time
-    health["checks"]["health_check_latency"] = f"{duration:.4f}s"
+    # Latency lives at top level: every entry in ``checks`` is a dict carrying
+    # a ``status``, so consumers may iterate ``checks[*]["status"]`` safely.
+    health["latency"] = f"{duration:.4f}s"
     record_metric("health_check", duration, success=True)
     logger.info(f"[{correlation_id}] Health check completed in {duration:.4f}s: {health['status']}")
 
@@ -1578,7 +1591,7 @@ def _read_beagle_artifact(root: Path, basename: str) -> dict[str, Any]:
             # epoch). time.monotonic() would be WRONG here — the file mtime is
             # wall-clock, not monotonic. This is a timestamp comparison, which
             # the rule explicitly permits ("keep time.time() for timestamps").
-            int((time.time() - mtime) / 86400),  # nosemgrep: beagle-walltime-for-interval
+            int((time.time() - mtime) / 86400),  # nosemgrep: aeca-walltime-for-interval
         )
         return {
             "exists": True,

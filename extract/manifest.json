@@ -1,46 +1,23 @@
 {
   "config_root": "/home/server/.config/beagle",
   "models": {
-    "GLM-5.2": [
-      "beagle_core_config/config.toml"
-    ],
-    "Deepseek-v4-pro": [
-      "beagle_core_config/config.toml"
-    ],
-    "deepseek-v4-pro": [
-      "beagle_core_config/config.toml"
-    ],
-    "KIMI-K2.7-CODE": [
-      "beagle_core_config/config.toml"
-    ],
-    "minimax-m3": [
+    "deepseek-v4.1-flash:1017-cloud": [
       "beagle_core_config/config.toml",
-      "style_guides/guides/beagle_core_directives.toml"
-    ],
-    "kimi-k2.5": [
-      "beagle_core_config/config.toml"
-    ],
-    "DEEPSEEK-V4-FLASH": [
-      "beagle_core_config/config.toml"
+      "config.toml"
     ],
     "phi-4-mini": [
+      "beagle_core_config/config.toml"
+    ],
+    "deepseek-v4-flash": [
       "beagle_core_config/config.toml"
     ],
     "gpt-4-0125-preview": [
       "beagle_core_config/config.toml"
     ],
-    "deepseek-v4-pro:0813-cloud": [
+    "glm-5.1": [
       "beagle_core_config/config.toml"
     ],
-    "kimi-k2-thinking": [
-      "beagle_core_config/config.toml"
-    ],
-    "deepseek-v3.2": [
-      "beagle_core_config/config.toml",
-      "coding_agent_config/metaprompts/_archive/self-improvement.yaml",
-      "coding_agent_config/metaprompts/self-improvement.yaml"
-    ],
-    "nemotron-3-ultra": [
+    "KIMI-K2.6": [
       "beagle_core_config/config.toml"
     ],
     "kimi-k3": [
@@ -49,49 +26,62 @@
     "glm-5.2": [
       "beagle_core_config/config.toml"
     ],
-    "deepseek-v4-flash:0731": [
+    "deepseek-v3.2": [
+      "beagle_core_config/config.toml",
+      "coding_agent_config/metaprompts/_archive/self-improvement.yaml",
+      "coding_agent_config/metaprompts/self-improvement.yaml"
+    ],
+    "DEEPSEEK-V4-FLASH": [
       "beagle_core_config/config.toml"
     ],
-    "KIMI-K2.6": [
-      "beagle_core_config/config.toml"
-    ],
-    "NEMOTRON-3-ULTRA": [
+    "kimi-k2-thinking": [
       "beagle_core_config/config.toml"
     ],
     "kimi-k2.6": [
       "beagle_core_config/config.toml"
     ],
-    "deepseek-v4-flash-0731": [
-      "beagle_core_config/config.toml"
-    ],
-    "deepseek-v4-flash": [
-      "beagle_core_config/config.toml"
-    ],
     "kimi-k2.7-code": [
       "beagle_core_config/config.toml"
     ],
-    "deepseek-v4-pro:0813": [
+    "deepseek-v4-pro": [
       "beagle_core_config/config.toml"
     ],
-    "deepseek-v4-flash:0731-cloud": [
+    "KIMI-K2.7-CODE": [
       "beagle_core_config/config.toml"
     ],
-    "glm-5.1": [
+    "deepseek-v4-pro:0813-cloud": [
       "beagle_core_config/config.toml"
     ],
     "DEEPSEEK-V4-PRO": [
       "beagle_core_config/config.toml"
     ],
-    "minimax-m2.7": [
-      "coding_agent_config/metaprompts/_archive/self-improvement.yaml",
-      "coding_agent_config/metaprompts/self-improvement.yaml"
+    "deepseek-v4-flash-0731": [
+      "beagle_core_config/config.toml"
     ],
-    "glm-5": [
-      "coding_agent_config/metaprompts/_archive/self-improvement.yaml",
-      "coding_agent_config/metaprompts/self-improvement.yaml"
+    "deepseek-v4-pro:0813": [
+      "beagle_core_config/config.toml"
     ],
-    "deepseek-v4-pro:cloud": [
-      "coding_agent_config/blocks/agents/python_backend.toml"
+    "GLM-5.2": [
+      "beagle_core_config/config.toml"
+    ],
+    "NEMOTRON-3-ULTRA": [
+      "beagle_core_config/config.toml"
+    ],
+    "minimax-m3": [
+      "beagle_core_config/config.toml",
+      "style_guides/guides/beagle_core_directives.toml"
+    ],
+    "nemotron-3-ultra": [
+      "beagle_core_config/config.toml"
+    ],
+    "deepseek-v4-flash:0731": [
+      "beagle_core_config/config.toml"
+    ],
+    "kimi-k2.5": [
+      "beagle_core_config/config.toml"
+    ],
+    "Deepseek-v4-pro": [
+      "beagle_core_config/config.toml"
     ],
     "minimax-m3:cloud": [
       "coding_agent_config/metaprompts/tasks/goose_cli_feature_parity.toml",
@@ -106,6 +96,17 @@
       "coding_agent_config/metaprompts/templates/self-improvement.toml",
       "style_guides/guides/_archive/llm_bridge_contract.toml",
       "style_guides/guides/beagle_core_directives.toml"
+    ],
+    "minimax-m2.7": [
+      "coding_agent_config/metaprompts/_archive/self-improvement.yaml",
+      "coding_agent_config/metaprompts/self-improvement.yaml"
+    ],
+    "glm-5": [
+      "coding_agent_config/metaprompts/_archive/self-improvement.yaml",
+      "coding_agent_config/metaprompts/self-improvement.yaml"
+    ],
+    "deepseek-v4-pro:cloud": [
+      "coding_agent_config/blocks/agents/python_backend.toml"
     ]
   },
   "allowlist_violations": [],

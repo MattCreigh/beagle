@@ -21,7 +21,7 @@ from beagle.core.sandbox import (
 class TestSandboxConfig:
     """Tests for SandboxConfig defaults."""
 
-    def test_default_config(self):
+    def test_default_config(self) -> None:
         config = SandboxConfig()
         assert config.memory_limit == 512 * 1024 * 1024
         assert config.cpu_time_limit == 60
@@ -30,7 +30,7 @@ class TestSandboxConfig:
         assert config.allow_network is False
         assert config.readonly_filesystem is False
 
-    def test_custom_config(self):
+    def test_custom_config(self) -> None:
         config = SandboxConfig(
             memory_limit=256 * 1024 * 1024,
             cpu_time_limit=30,
@@ -44,14 +44,14 @@ class TestSandboxConfig:
 class TestMicroVMConfig:
     """Tests for MicroVMConfig."""
 
-    def test_default_config(self):
+    def test_default_config(self) -> None:
         config = MicroVMConfig()
         assert config.mem_size_mib == 256
         assert config.vcpu_count == 1
         assert config.timeout_seconds == 60
         assert config.network_enabled is False
 
-    def test_custom_config(self):
+    def test_custom_config(self) -> None:
         config = MicroVMConfig(
             mem_size_mib=512,
             vcpu_count=2,
@@ -61,14 +61,14 @@ class TestMicroVMConfig:
         assert config.mem_size_mib == 512
         assert config.vcpu_count == 2
 
-    def test_env_var_paths(self):
+    def test_env_var_paths(self) -> None:
         """MicroVMConfig should use env vars for path defaults."""
         config = MicroVMConfig()
         # Default paths should be set from env or fallback
         assert config.kernel_path is not None
         assert config.rootfs_path is not None
 
-    def test_explicit_paths(self):
+    def test_explicit_paths(self) -> None:
         """MicroVMConfig should accept explicit paths."""
         config = MicroVMConfig(
             kernel_path="/custom/vmlinux",
@@ -81,18 +81,18 @@ class TestMicroVMConfig:
 class TestMicroVMResult:
     """Tests for MicroVMResult dataclass."""
 
-    def test_success(self):
+    def test_success(self) -> None:
         result = MicroVMResult(exit_code=0, stdout="hello\n", stderr="")
         assert result.ok is True
         assert result.exit_code == 0
         assert result.sandbox_type == "fallback"
 
-    def test_failure(self):
+    def test_failure(self) -> None:
         result = MicroVMResult(exit_code=1, stdout="", stderr="error")
         assert result.ok is False
         assert result.sandbox_type == "fallback"
 
-    def test_microvm_type(self):
+    def test_microvm_type(self) -> None:
         result = MicroVMResult(exit_code=0, stdout="", stderr="", sandbox_type="microvm")
         assert result.sandbox_type == "microvm"
         assert result.ok is True
@@ -101,7 +101,7 @@ class TestMicroVMResult:
 class TestMicroVMSandboxAvailability:
     """Tests for MicroVM availability checking."""
 
-    def test_raises_when_binary_missing(self):
+    def test_raises_when_binary_missing(self) -> None:
         """Missing firecracker should make available=False with clear message."""
         sandbox = MicroVMSandbox()
         # Patch shutil.which to simulate missing binary
@@ -109,7 +109,7 @@ class TestMicroVMSandboxAvailability:
             sandbox._available = None
             assert sandbox.available is False
 
-    def test_raises_when_kernel_missing(self):
+    def test_raises_when_kernel_missing(self) -> None:
         """Missing kernel image should make available=False."""
         config = MicroVMConfig(
             kernel_path="/nonexistent/vmlinux",
@@ -123,7 +123,7 @@ class TestMicroVMSandboxAvailability:
             sandbox._available = None
             assert sandbox.available is False
 
-    def test_config_from_toml(self):
+    def test_config_from_toml(self) -> None:
         """MicroVMConfig should accept values matching config.toml section."""
         config = MicroVMConfig(
             kernel_path="/usr/share/beagle/vmlinux",
@@ -139,7 +139,7 @@ class TestMicroVMSandboxAvailability:
 class TestMicroVMConfigGeneration:
     """Tests for VM config generation."""
 
-    def test_create_vm_config_basic(self):
+    def test_create_vm_config_basic(self) -> None:
         """_create_vm_config should produce valid Firecracker config."""
         config = MicroVMConfig(
             kernel_path="/usr/share/beagle/vmlinux",
@@ -155,14 +155,14 @@ class TestMicroVMConfigGeneration:
         assert vm_config["machine-config"]["vcpu_count"] == 1
         assert vm_config["machine-config"]["mem_size_mib"] == 256
 
-    def test_create_vm_config_no_network(self):
+    def test_create_vm_config_no_network(self) -> None:
         """_create_vm_config with network_enabled=False should have empty ifaces."""
         config = MicroVMConfig(network_enabled=False)
         sandbox = MicroVMSandbox(config=config)
         vm_config = sandbox._create_vm_config("abc", ["ls"])
         assert vm_config["network-interfaces"] == []
 
-    def test_create_vm_config_with_network(self):
+    def test_create_vm_config_with_network(self) -> None:
         """_create_vm_config with network_enabled=True should add iface."""
         config = MicroVMConfig(network_enabled=True)
         sandbox = MicroVMSandbox(config=config)
@@ -170,7 +170,7 @@ class TestMicroVMConfigGeneration:
         assert len(vm_config["network-interfaces"]) == 1
         assert vm_config["network-interfaces"][0]["iface_id"] == "eth0"
 
-    def test_config_json_serializable(self):
+    def test_config_json_serializable(self) -> None:
         """VM config must be JSON-serializable for Firecracker."""
         config = MicroVMConfig()
         sandbox = MicroVMSandbox(config=config)
@@ -186,7 +186,7 @@ class TestMicroVMStopAndHealthCheck:
     """Tests for VM lifecycle management."""
 
     @pytest.mark.asyncio
-    async def test_stop_vm_terminated_process(self):
+    async def test_stop_vm_terminated_process(self) -> None:
         """_stop_vm should handle already-terminated process."""
         sandbox = MicroVMSandbox()
         mock_proc = MagicMock()
@@ -195,7 +195,7 @@ class TestMicroVMStopAndHealthCheck:
         mock_proc.terminate.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_stop_vm_sends_sigterm(self):
+    async def test_stop_vm_sends_sigterm(self) -> None:
         """_stop_vm should send SIGTERM then wait."""
         sandbox = MicroVMSandbox()
         mock_proc = MagicMock()
@@ -205,7 +205,7 @@ class TestMicroVMStopAndHealthCheck:
         mock_proc.terminate.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_stop_vm_sigkill_after_timeout(self):
+    async def test_stop_vm_sigkill_after_timeout(self) -> None:
         """_stop_vm should send SIGKILL if SIGTERM times out."""
         sandbox = MicroVMSandbox()
         mock_proc = MagicMock()
@@ -217,7 +217,7 @@ class TestMicroVMStopAndHealthCheck:
         mock_proc.kill.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_health_check_returns_false_on_connection_error(self):
+    async def test_health_check_returns_false_on_connection_error(self) -> None:
         """_health_check should return False when socket unavailable."""
         sandbox = MicroVMSandbox()
         result = await sandbox._health_check("/nonexistent/socket")
@@ -235,7 +235,7 @@ class TestMicroVMSandboxFallack:
         return sandbox
 
     @pytest.mark.asyncio
-    async def test_fallback_echo(self):
+    async def test_fallback_echo(self) -> None:
         """Fallback mode should execute commands via SandboxedExecutor when opted in."""
         sandbox = self._optin_sandbox()
         stdout, _stderr, exit_code = await sandbox.run(["echo", "hello"])
@@ -243,14 +243,14 @@ class TestMicroVMSandboxFallack:
         assert b"hello" in stdout
 
     @pytest.mark.asyncio
-    async def test_fallback_failure_exit_code(self):
+    async def test_fallback_failure_exit_code(self) -> None:
         """Fallback mode should capture non-zero exit codes."""
         sandbox = self._optin_sandbox()
         _stdout, _stderr, exit_code = await sandbox.run(["false"])
         assert exit_code != 0
 
     @pytest.mark.asyncio
-    async def test_stderr_capture_in_fallback(self):
+    async def test_stderr_capture_in_fallback(self) -> None:
         """Fallback mode should capture stderr."""
         sandbox = self._optin_sandbox()
         _stdout, stderr, _exit_code = await sandbox.run(
@@ -259,7 +259,7 @@ class TestMicroVMSandboxFallack:
         assert b"err" in stderr
 
     @pytest.mark.asyncio
-    async def test_fallback_denied_by_default(self):
+    async def test_fallback_denied_by_default(self) -> None:
         """Deny-by-default: without allow_fallback, degrade refuses to run.
 
         C01 (README remediation follow-up): a fail-open sandbox must not
@@ -283,7 +283,7 @@ class TestSandboxContext:
         not hasattr(__import__("resource"), "RLIMIT_NOFILE"),
         reason="POSIX-only test: resource module unavailable",
     )
-    def test_sandbox_restores_rlimits_on_exit(self):
+    def test_sandbox_restores_rlimits_on_exit(self) -> None:
         """Every sandboxed rlimit must come back, not just the one we look at.
 
         This test used to check RLIMIT_NOFILE alone and passed while

@@ -2,8 +2,9 @@
 
 ## Model-identifier drift (I1)
 - distinct model identifiers: 30
-- identifiers in >1 file: 5
+- identifiers in >1 file: 6
   - `deepseek-v3.2` -> beagle_core_config/config.toml, coding_agent_config/metaprompts/_archive/self-improvement.yaml, coding_agent_config/metaprompts/self-improvement.yaml
+  - `deepseek-v4.1-flash:1017-cloud` -> beagle_core_config/config.toml, config.toml
   - `glm-5` -> coding_agent_config/metaprompts/_archive/self-improvement.yaml, coding_agent_config/metaprompts/self-improvement.yaml
   - `minimax-m2.7` -> coding_agent_config/metaprompts/_archive/self-improvement.yaml, coding_agent_config/metaprompts/self-improvement.yaml
   - `minimax-m3` -> beagle_core_config/config.toml, style_guides/guides/beagle_core_directives.toml

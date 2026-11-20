@@ -38,6 +38,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -53,7 +54,7 @@ sys.path.insert(0, str(_HOOKS_DIR.parent))
 # ── beagle_bootstrap.py ──────────────────────────────────────────────────────────
 
 
-def test_beagle_bootstrap_emits_single_line_json():
+def test_beagle_bootstrap_emits_single_line_json() -> None:
     """The hook must emit a single-line JSON object on stdout so MCP
     and pre-commit consumers can parse it deterministically. Multi-
     line JSON breaks shell substitution.
@@ -84,7 +85,7 @@ def test_beagle_bootstrap_emits_single_line_json():
         assert k in payload, f"missing key {k} in bootstrap payload: {payload}"
 
 
-def test_beagle_bootstrap_idempotent():
+def test_beagle_bootstrap_idempotent() -> None:
     """Calling the hook twice in the same session must not crash
     and must produce the same summary shape each time. This is the
     'Doctrine of Idempotency' contract: 'safe to run multiple times'.
@@ -111,7 +112,7 @@ def test_beagle_bootstrap_idempotent():
 # ── beagle_post_fold.py ──────────────────────────────────────────────────────────
 
 
-def test_beagle_post_fold_marks_rag_stale(monkeypatch, tmp_path):
+def test_beagle_post_fold_marks_rag_stale(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The post-fold hook must mark the RAG as stale (the next
     rag_search will then trigger a hot-swap).
 
@@ -167,7 +168,7 @@ def test_beagle_post_fold_marks_rag_stale(monkeypatch, tmp_path):
     )
 
 
-def test_beagle_post_fold_emits_single_line_json():
+def test_beagle_post_fold_emits_single_line_json() -> None:
     proc = subprocess.run(
         [
             "/opt/beagle/beagle_venv/bin/python",
@@ -190,7 +191,7 @@ def test_beagle_post_fold_emits_single_line_json():
 # ── auto_hydration.py fire-and-forget path ─────────────────────────────────────
 
 
-def test_fire_and_forget_returns_quickly(monkeypatch):
+def test_fire_and_forget_returns_quickly(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fire-and-forget path must return in <5s, NOT block on a
     17-minute hot-swap. We mock the slow hotswap to verify the
     orchestration is non-blocking.
@@ -201,7 +202,7 @@ def test_fire_and_forget_returns_quickly(monkeypatch):
     # non-blocking, the call should return in well under 30s.
     # The mock runs in the background thread, so the main call
     # is not blocked by it.
-    def _slow_hotswap(*args, **kwargs):
+    def _slow_hotswap(*args: object, **kwargs: object) -> dict[str, Any]:
         time.sleep(0.5)  # long enough to confirm the call isn't waiting
         return {
             "status": "ok",
@@ -232,7 +233,7 @@ def test_fire_and_forget_returns_quickly(monkeypatch):
     assert result.reingest_task is not None
 
 
-def test_fire_and_forget_thread_is_daemon(monkeypatch):
+def test_fire_and_forget_thread_is_daemon(monkeypatch: pytest.MonkeyPatch) -> None:
     """The background reingest thread must be daemon=True so a hard
     interpreter shutdown (e.g. SIGTERM on the goose session) doesn't
     hang waiting for the ingest to complete.
@@ -244,17 +245,16 @@ def test_fire_and_forget_thread_is_daemon(monkeypatch):
 
     from beagle.context import auto_hydration as ah
 
-    real_thread = _threading.Thread
     captured_threads: list[_threading.Thread] = []
 
-    class _RecordingThread(real_thread):
-        def __init__(self, *args, **kwargs):
+    class _RecordingThread(_threading.Thread):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__(*args, **kwargs)
             captured_threads.append(self)
 
     # Stub the hotswap to a quick no-op so the thread completes fast
     # and doesn't leak past the test.
-    def _block_hotswap(*args, **kwargs):
+    def _block_hotswap(*args: object, **kwargs: object) -> dict[str, Any]:
         time.sleep(0.1)
         return {
             "status": "ok",
@@ -288,7 +288,9 @@ def test_fire_and_forget_thread_is_daemon(monkeypatch):
     )
 
 
-def test_fire_and_forget_falls_back_to_blocking_on_import_error(monkeypatch):
+def test_fire_and_forget_falls_back_to_blocking_on_import_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """If ``rag_staleness`` raises on any access (e.g. partial venv,
     race during install), the fire-and-forget path falls through to
     the blocking hotswap_ingest path. The caller still gets a
@@ -298,7 +300,7 @@ def test_fire_and_forget_falls_back_to_blocking_on_import_error(monkeypatch):
 
     # Force ``get_staleness_tracker()`` to raise ImportError so the
     # fire-and-forget path's try/except triggers the fall-through.
-    def _raise(*args, **kwargs):
+    def _raise(*args: object, **kwargs: object) -> None:
         raise ImportError("simulated missing rag_staleness module")
 
     monkeypatch.setattr(
@@ -308,7 +310,7 @@ def test_fire_and_forget_falls_back_to_blocking_on_import_error(monkeypatch):
 
     block_calls: list[dict] = []
 
-    def _block_hotswap(*args, **kwargs):
+    def _block_hotswap(*args: object, **kwargs: object) -> dict[str, Any]:
         block_calls.append({"args": args, "kwargs": kwargs})
         time.sleep(0.1)
         return {
@@ -336,7 +338,7 @@ def test_fire_and_forget_falls_back_to_blocking_on_import_error(monkeypatch):
     assert result.chunks_created == 217
 
 
-def test_default_path_remains_blocking(monkeypatch):
+def test_default_path_remains_blocking(monkeypatch: pytest.MonkeyPatch) -> None:
     """When fire_and_forget is False (the default), auto_hydrate_sync
     must block on the hotswap and return a synchronous result. This
     is the contract that dag.py:881 and dag.py:1057 rely on.
@@ -345,7 +347,7 @@ def test_default_path_remains_blocking(monkeypatch):
 
     block_calls: list[dict] = []
 
-    def _block_hotswap(*args, **kwargs):
+    def _block_hotswap(*args: object, **kwargs: object) -> dict[str, Any]:
         block_calls.append({})
         time.sleep(0.1)  # simulate a fast hotswap
         return {
@@ -379,7 +381,7 @@ def test_default_path_remains_blocking(monkeypatch):
 # ── pre-commit config wiring ──────────────────────────────────────────────────
 
 
-def test_pre_commit_config_declares_beagle_hooks():
+def test_pre_commit_config_declares_beagle_hooks() -> None:
     """The .pre-commit-config.yaml must declare both beagle-bootstrap
     and beagle-post-fold hooks so pre-commit fires them on every commit.
     """
@@ -397,7 +399,7 @@ def test_pre_commit_config_declares_beagle_hooks():
     )
 
 
-def test_hook_scripts_executable():
+def test_hook_scripts_executable() -> None:
     """The hook scripts must be marked executable so pre-commit's
     ``language: system`` can invoke them.
     """
@@ -428,7 +430,7 @@ _SYSTEM_PYTHON = "/usr/bin/python3"
 _VENV_PYTHON = "/opt/beagle/beagle_venv/bin/python"
 
 
-def _run_hook(script: str, python: str = _SYSTEM_PYTHON, **env_extra: str):
+def _run_hook(script: str, python: str = _SYSTEM_PYTHON, **env_extra: str) -> tuple[int, dict[str, Any], str]:
     """Run a hook script and return (returncode, parsed_payload, stderr).
 
     Args:
@@ -454,7 +456,7 @@ def _run_hook(script: str, python: str = _SYSTEM_PYTHON, **env_extra: str):
 
 
 @pytest.mark.parametrize("script", ["beagle_post_fold.py"])
-def test_hook_reports_error_when_every_step_fails(script):
+def test_hook_reports_error_when_every_step_fails(script: str) -> None:
     """A hook whose every step failed must not report ``ok``.
 
     This is the regression test for the silent-failure defect: the status is
@@ -476,7 +478,7 @@ def test_hook_reports_error_when_every_step_fails(script):
 
 
 @pytest.mark.parametrize("script", ["beagle_bootstrap.py", "beagle_post_fold.py"])
-def test_hook_exits_zero_by_default_even_when_failing(script):
+def test_hook_exits_zero_by_default_even_when_failing(script: str) -> None:
     """A failing hook must not block the surrounding toolchain by default.
 
     A broken RAG cache is not a reason to refuse a commit. Visibility comes
@@ -487,7 +489,7 @@ def test_hook_exits_zero_by_default_even_when_failing(script):
 
 
 @pytest.mark.parametrize("script", ["beagle_post_fold.py"])
-def test_hook_strict_mode_exits_non_zero_on_failure(script):
+def test_hook_strict_mode_exits_non_zero_on_failure(script: str) -> None:
     """``BEAGLE_HOOK_STRICT=1`` opts into a blocking exit code, for CI.
 
     Only ``beagle_post_fold.py`` is parametrized here, for the same reason as
@@ -500,7 +502,7 @@ def test_hook_strict_mode_exits_non_zero_on_failure(script):
 
 
 @pytest.mark.parametrize("script", ["beagle_bootstrap.py", "beagle_post_fold.py"])
-def test_hook_reports_ok_with_the_project_interpreter(script):
+def test_hook_reports_ok_with_the_project_interpreter(script: str) -> None:
     """With the project's own interpreter every step should succeed.
 
     The counterpart to the failure tests: it proves the failure fixture is
@@ -513,7 +515,7 @@ def test_hook_reports_ok_with_the_project_interpreter(script):
     assert "failed_steps" not in payload
 
 
-def test_pre_commit_entries_use_the_project_interpreter():
+def test_pre_commit_entries_use_the_project_interpreter() -> None:
     """The pre-commit entries must name the venv interpreter, not ``python3``.
 
     Under ``language: system`` a bare ``python3`` resolves to the system

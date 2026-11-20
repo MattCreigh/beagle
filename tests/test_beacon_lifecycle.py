@@ -13,6 +13,7 @@ import re
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import cast
 
@@ -20,8 +21,11 @@ import pytest
 import redis
 
 # orpheus / beacon_lib are the optional proprietary ring transport; lifecycle
-# tests that drive the ring path directly must skip when the wheel is absent.
+# tests that drive the ring path directly must skip when EITHER wheel is
+# absent. Importing beacon_lib one line after an orpheus-only guard produced a
+# collection error on hosts where only orpheus is installed.
 orpheus = pytest.importorskip("orpheus")  # noqa: E402
+pytest.importorskip("beacon_lib")  # noqa: E402
 from beacon_lib.codec import encode_signal as encode_intent  # noqa: E402,I001  # P4: shim alias until full rename
 
 from beagle.beacon.backend import StoreClient  # noqa: E402
@@ -72,7 +76,7 @@ class TestC01NoTCP:
 
 
 @pytest.fixture
-def running_server(tmp_path: Path):
+def running_server(tmp_path: Path) -> Iterator[BeaconServer]:
     """Start a real BeaconServer on a background thread and yield it."""
     server = BeaconServer(tmp_path)
     server.start()

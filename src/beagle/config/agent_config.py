@@ -101,7 +101,24 @@ _llm_defaults_cache: dict[str, str] | None = None
 
 
 def _get_agents_toml_path() -> Path:
-    """Locate agents.toml next to this module."""
+    """Locate the operator's agents.toml, falling back to the package copy.
+
+    The fleet definition is OPERATOR configuration: the open-source wheel
+    ships none, and the canonical location is
+    ``~/.config/beagle/coding_agent_config/agents.toml`` (see
+    :func:`beagle.config._config_path.find_agents_toml`). Resolving only
+    ``Path(__file__).parent`` made every operator agents.toml invisible —
+    the process logged "agents.toml not found ... using global defaults" and
+    ran on the hardcoded defaults, so preset edits never reached an agent.
+
+    Order: canonical XDG path -> package-local legacy copy (pre-v14 dev
+    installs). Never raises; the caller handles a missing file.
+    """
+    from ._config_path import find_agents_toml
+
+    canonical = find_agents_toml()
+    if canonical.is_file():
+        return canonical
     return Path(__file__).resolve().parent / "agents.toml"
 
 

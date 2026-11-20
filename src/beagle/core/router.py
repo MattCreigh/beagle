@@ -319,6 +319,54 @@ WORKFLOW_PATTERNS: dict[str, dict[str, Any]] = {
 # Default workflow for unmatched queries
 DEFAULT_WORKFLOW = "research"
 
+# Whether the on-disk metaprompts catalog has been merged into WORKFLOW_PATTERNS.
+_ONDISK_MERGED = False
+
+
+def _merge_ondisk_workflows() -> None:
+    """Merge workflows that exist on disk but have no WORKFLOW_PATTERNS entry.
+
+    <invariant>
+    The metaprompts directory is the SSOT for which workflows EXIST;
+    WORKFLOW_PATTERNS only carries hand-tuned keywords/regexes for the
+    curated ones. A workflow added to metaprompts/ but not to this dict
+    was previously invisible to every routing path — ``build`` and
+    ``self_evolve`` could never be selected and silently fell through to
+    DEFAULT_WORKFLOW. Existence must come from the directory, never from a
+    hardcoded list.
+    </invariant>
+
+    Curated entries always win: a name already present is left untouched, so
+    the tuned keywords and patterns are preserved. Derived entries get the
+    workflow name (and its hyphen/underscore parts) as keywords.
+
+    Idempotent — the merge runs at most once per process.
+    """
+    global _ONDISK_MERGED
+    if _ONDISK_MERGED:
+        return
+    _ONDISK_MERGED = True
+
+    try:
+        from beagle.core.workflow_loader import list_workflows
+
+        for spec in list_workflows():
+            name = str(spec.get("name") or "").strip()
+            if not name or name in WORKFLOW_PATTERNS:
+                continue
+            parts = {p for p in re.split(r"[-_]+", name) if len(p) > 2}
+            WORKFLOW_PATTERNS[name] = {
+                "keywords": sorted({name, *parts}),
+                "patterns": [r"\b" + re.escape(name) + r"\b"],
+                "description": str(spec.get("description") or "").strip()
+                or f"{name} workflow",
+            }
+            logger.debug("[Router] Registered on-disk workflow: %s", name)
+    except (OSError, ValueError, RuntimeError, ImportError) as exc:
+        # A catalog-merge failure must not take routing down: the curated
+        # entries still route. Surfaced as a warning, never swallowed.
+        logger.warning("[Router] Could not merge on-disk workflows: %s", exc)
+
 
 def route_query(query: str) -> RouteResult:
     """Route a query to the most appropriate workflow.
@@ -330,6 +378,7 @@ def route_query(query: str) -> RouteResult:
         RouteResult with workflow recommendation
 
     """
+    _merge_ondisk_workflows()
     query_lower = query.lower()
     scores: dict[str, float] = {}
 
@@ -517,6 +566,7 @@ def get_workflow_keywords(workflow: str) -> list[str]:
         List of keywords
 
     """
+    _merge_ondisk_workflows()
     config = WORKFLOW_PATTERNS.get(workflow, {})
     return config.get("keywords", [])
 
@@ -528,6 +578,7 @@ def list_routable_workflows() -> list[dict[str, Any]]:
         List of workflow info dicts
 
     """
+    _merge_ondisk_workflows()
     return [
         {
             "name": workflow,
@@ -549,6 +600,7 @@ async def route_query_llm(query: str) -> RouteResult:
     try:
         from ..ai.structured_output import classify_query
 
+        _merge_ondisk_workflows()
         available = list(WORKFLOW_PATTERNS.keys())
         classification = await classify_query(query, available)
 

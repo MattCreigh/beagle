@@ -62,6 +62,26 @@ _SOCKET_CONNECT_TIMEOUT = 5.0
 # keeps the stream within ~N entries; the tilde form is approximate.
 _MAXLEN = 100_000
 
+# Exceptions the append path treats as a soft (never fatal) outbox failure.
+#
+# redis.exceptions.ConnectionError derives from RedisError(Exception) and NOT
+# from OSError, so an OSError-only tuple let a Redis outage escape the
+# best-effort handler and abort the entire workflow — the exact opposite of
+# this module's documented contract. The import is optional-guarded so a
+# deployment without the redis package still imports this module cleanly.
+try:  # pragma: no cover - exercised by the Redis-down regression test
+    from redis.exceptions import RedisError as _RedisError
+except ImportError:  # pragma: no cover
+    _RedisError = None  # type: ignore[assignment,misc]
+
+_SOFT_EXCEPTIONS: tuple[type[BaseException], ...] = (
+    OSError,
+    RuntimeError,
+    TimeoutError,
+    ValueError,
+    TypeError,
+) + ((_RedisError,) if _RedisError is not None else ())
+
 
 def _default_consumer_name() -> str:
     """Return ``hostname:pid`` for this process.
@@ -240,13 +260,9 @@ class OutboxClient:
                 node_name,
             )
             return str(stream_id)
-        except (
-            OSError,
-            RuntimeError,
-            TimeoutError,
-            ValueError,
-            TypeError,
-        ) as exc:  # RATIONALE=outbox is best-effort; these are the redis/connection/serialisation failure modes the append can actually raise
+        # RATIONALE=outbox is best-effort: these are exactly the redis/
+        # connection/serialisation failure modes the append can raise.
+        except _SOFT_EXCEPTIONS as exc:
             logger.warning(
                 "[Outbox] Failed to append %s event to stream %s (%s); "
                 "outbox is best-effort so the workflow continues.",
