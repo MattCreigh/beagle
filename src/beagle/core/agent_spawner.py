@@ -20,7 +20,7 @@ from typing import Any
 
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from beagle.config.model_resolver import resolve_model
+from beagle.config.model_resolver import resolve_model, resolve_provider
 from beagle.config.paths import is_in_temp_dir
 from beagle.context.prompt_cache import PromptCache
 from beagle.core.orchestrator_types import (
@@ -565,6 +565,8 @@ class BeagleDAGNode(DAGNode):
                 recipe_name=self.skill_name,
             )
             env["GOOSE_MODEL"] = goose_model
+            goose_provider = resolve_provider()
+            env["GOOSE_PROVIDER"] = goose_provider
             env["BEAGLE_NODE_NAME"] = self.name
 
             # Emit NODE_START event
@@ -587,8 +589,6 @@ class BeagleDAGNode(DAGNode):
                 raise RuntimeError(
                     f"Goose binary not found or lacks execution permissions at: {bin_path}"
                 )
-            goose_provider = os.environ.get("GOOSE_PROVIDER", "ollama_cloud")
-            goose_model_env = os.environ.get("GOOSE_MODEL", "minimax-m3:cloud")
 
             cmd = [
                 goose_bin,
@@ -596,7 +596,7 @@ class BeagleDAGNode(DAGNode):
                 "--provider",
                 goose_provider,
                 "--model",
-                goose_model_env,
+                goose_model,
                 "--with-builtin",
                 "developer",
                 "-i",
