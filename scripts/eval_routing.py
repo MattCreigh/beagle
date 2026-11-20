@@ -64,9 +64,8 @@ def eval_workflows(with_clef: bool, out: Path | None, tau_override: float | None
         tau_override: τ_clef to use instead of config.toml [router].tau_clef.
 
     """
-    from beagle.core import router
-
     from beagle.config.router_settings import load_router_settings
+    from beagle.core import router
 
     rows = _load("workflows.jsonl")
     tau_clef = load_router_settings().tau_clef if tau_override is None else tau_override
