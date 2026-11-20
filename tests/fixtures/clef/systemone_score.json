@@ -1,0 +1,46 @@
+{
+  "model_string": "clef",
+  "request": {
+    "model": "clef",
+    "state": "User request: add a --dry-run flag to the build CLI",
+    "questions": {
+      "complexity": {
+        "type": "score",
+        "instructions": "How complex is this software task?",
+        "criteria": [
+          "trivial",
+          "simple",
+          "normal",
+          "complex"
+        ]
+      }
+    }
+  },
+  "status": 200,
+  "response": {
+    "model": "clef",
+    "answers": {
+      "complexity": {
+        "type": "score",
+        "score": 1.3418,
+        "confidence": 0.2028,
+        "legend": {
+          "0": "trivial",
+          "1": "simple",
+          "2": "normal",
+          "3": "complex"
+        },
+        "probabilities": {
+          "0": 0.0874,
+          "1": 0.5439,
+          "2": 0.3081,
+          "3": 0.0606
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 172,
+      "output_tokens": 0
+    }
+  }
+}

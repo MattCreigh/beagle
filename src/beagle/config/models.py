@@ -191,6 +191,18 @@ MODEL_CONFIGS: dict[str, ModelInfo] = {
         output_cost_per_1m=5.00,
         best_for="GENERAL",
     ),
+    # ── Decision models (/v1/systemone, no text generation) ──────────────────
+    "clef": ModelInfo(
+        name="clef",
+        context_window=65_536,
+        provider="ollama_cloud",
+        default_temperature=0.0,
+        max_output_tokens=0,
+        input_cost_per_1m=0.24,
+        output_cost_per_1m=0.0,
+        best_for="DECISION",
+        notes="Cloudflare Clef 27B. Scores options; billed per input token only.",
+    ),
     # ── Gemma family (fast / routing) ─────────────────────────────────────────
     "gemma4:31b-cloud": ModelInfo(
         name="gemma4:31b-cloud",
