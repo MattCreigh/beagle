@@ -330,6 +330,25 @@ def get_provider(name: str) -> Provider | None:
     return _store.providers.get(name)
 
 
+def provider_host(name: str) -> str:
+    """Return the HTTP base URL for a provider, with no trailing slash.
+
+    Args:
+        name: Provider name as declared in providers.toml (e.g. "ollama_cloud").
+
+    Returns:
+        The provider's base_url with any trailing "/" removed.
+
+    Raises:
+        KeyError: if the provider is not declared or has an empty base_url.
+
+    """
+    prov = get_provider(name)
+    if prov is None or not prov.base_url:
+        raise KeyError(f"provider {name!r} has no base_url in providers.toml")
+    return prov.base_url.rstrip("/")
+
+
 def get_preset(role: str) -> ModelPreset | None:
     _ensure_loaded()
     return _store.presets.get(role)

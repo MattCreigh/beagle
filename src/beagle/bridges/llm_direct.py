@@ -54,12 +54,6 @@ class DirectLLMClient:
 
     # ── Configuration ─────────────────────────────────────────────────────
 
-    # Default host for Ollama Cloud OpenAI-compatible API.
-    # No default provider: set host to any OpenAI-compatible base URL.
-    # Examples (see README): https://ollama.com  |  http://localhost:11434
-    # | your vLLM/LiteLLM/OpenAI-compatible endpoint.
-    DEFAULT_HOST = ""
-
     # Pricing: $0.0015 per 1K tokens (input + output).
     COST_PER_1K_TOKENS = 0.0015
 
@@ -71,7 +65,13 @@ class DirectLLMClient:
         timeout: float = 30.0,
     ) -> None:
         self.model = model  # required — no model presets ship with beagle
-        self.host = host or self.DEFAULT_HOST
+        if not host:
+            # The host comes from providers.toml [providers.ollama_cloud].base_url.
+            # The client appends /v1/..., so base_url is the bare host.
+            from beagle.config.registry import provider_host
+
+            host = provider_host("ollama_cloud")
+        self.host = host
         self.api_key = api_key
         self.timeout = timeout
         self._http: Any | None = None

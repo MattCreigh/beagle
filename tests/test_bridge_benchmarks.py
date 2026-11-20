@@ -22,7 +22,7 @@ from beagle.bridges.llm_client_registry import (
     get_llm_client,
     reset_llm_client_registry,
 )
-from beagle.bridges.llm_direct import DirectLLMClient
+from beagle.config.registry import provider_host, resolve_model
 from beagle.cost_tracker import (
     get_tenant_budget_tracker,
     reset_tenant_budget_tracker,
@@ -30,6 +30,11 @@ from beagle.cost_tracker import (
 
 # ── API key validation ────────────────────────────────────────────────────
 
+
+
+def _fleet_default() -> str:
+    """Return the active fleet card's default model (no hardcoded model literal)."""
+    return resolve_model("default")
 
 def _api_key_is_valid_sync() -> bool:
     """Probe /v1/completions with a minimal payload to verify the key works.
@@ -53,7 +58,7 @@ def _api_key_is_valid_sync() -> bool:
         return False
     try:
         with httpx.Client(
-            base_url=DirectLLMClient.DEFAULT_HOST,
+            base_url=provider_host("ollama_cloud"),
             timeout=10.0,
         ) as http:
             resp = http.post(
@@ -63,7 +68,7 @@ def _api_key_is_valid_sync() -> bool:
                     "Content-Type": "application/json",
                 },
                 json={
-                    "model": "glm-5.2",
+                    "model": _fleet_default(),
                     "prompt": "ping",
                     "max_tokens": 1,
                 },
@@ -109,13 +114,13 @@ needs_api_key = pytest.mark.skipif(
 
 @pytest.mark.asyncio
 @needs_api_key
-async def test_direct_llm_client_latency():
+async def test_direct_llm_client_latency() -> None:
     """Measure DirectLLMClient end-to-end latency.
 
     Verifies the client returns a response within the declared timeout
     and that response contains expected fields.
     """
-    client = get_llm_client(model="glm-5.1:cloud", timeout=60)
+    client = get_llm_client(model=_fleet_default(), timeout=60)
     start = time.monotonic()
 
     resp = await client.chat(
@@ -143,9 +148,9 @@ async def test_direct_llm_client_latency():
 
 @pytest.mark.asyncio
 @needs_api_key
-async def test_direct_llm_client_chat():
+async def test_direct_llm_client_chat() -> None:
     """Measure DirectLLMClient chat endpoint latency."""
-    client = get_llm_client(model="glm-5.1:cloud", timeout=60)
+    client = get_llm_client(model=_fleet_default(), timeout=60)
     start = time.monotonic()
 
     resp = await client.chat(
@@ -176,7 +181,7 @@ async def test_direct_llm_client_chat():
 
 
 @pytest.mark.asyncio
-async def test_llm_client_registry_singleton():
+async def test_llm_client_registry_singleton() -> None:
     """Verify LLMClientRegistry returns the same client for same model."""
     await reset_llm_client_registry()
     c1 = get_llm_client(model="test-model-a", timeout=5)
@@ -185,7 +190,7 @@ async def test_llm_client_registry_singleton():
 
 
 @pytest.mark.asyncio
-async def test_llm_client_registry_list():
+async def test_llm_client_registry_list() -> None:
     """Verify registry tracks multiple models correctly."""
     await reset_llm_client_registry()
     get_llm_client(model="test-x", timeout=5)
@@ -196,7 +201,7 @@ async def test_llm_client_registry_list():
 
 
 @pytest.mark.asyncio
-async def test_registry_resolves_model_max_tokens():
+async def test_registry_resolves_model_max_tokens() -> None:
     """tracked_generate inherits the model's declared budget when omitted."""
     registry = LLMClientRegistry()
     # Explicit value always wins.
@@ -214,7 +219,7 @@ async def test_registry_resolves_model_max_tokens():
 
 @pytest.mark.asyncio
 @needs_api_key
-async def test_tracked_llm_call_cost():
+async def test_tracked_llm_call_cost() -> None:
     """Verify tracked_llm_call records cost via cost_tracker."""
     from beagle.cost_tracker import get_cost_tracker, reset_cost_tracker
 
@@ -226,7 +231,7 @@ async def test_tracked_llm_call_cost():
             {"role": "system", "content": "You are a benchmark. Respond concisely."},
             {"role": "user", "content": "Say 'cost_test_ok'"},
         ],
-        model="glm-5.1:cloud",
+        model=_fleet_default(),
         temperature=0.0,
         max_tokens=200,
     )
@@ -247,7 +252,7 @@ async def test_tracked_llm_call_cost():
 
 
 @pytest.mark.asyncio
-async def test_tenant_budget_tracker_async():
+async def test_tenant_budget_tracker_async() -> None:
     """Verify tenant budget tracker handles concurrent spend recording."""
     from beagle.cost_tracker import TenantBudgetTracker
 
@@ -255,7 +260,7 @@ async def test_tenant_budget_tracker_async():
     tracker.set_budget("org-a", 0.05)
     tracker.set_budget("org-b", 0.02)
 
-    async def spend(tenant: str, amount: float, count: int):
+    async def spend(tenant: str, amount: float, count: int) -> None:
         for _ in range(count):
             await tracker.record_spend(tenant, amount)
 
@@ -275,7 +280,7 @@ async def test_tenant_budget_tracker_async():
 
 
 @pytest.mark.asyncio
-async def test_tenant_budget_summary_format():
+async def test_tenant_budget_summary_format() -> None:
     """Verify tenant budget summary has expected keys and unlimited handling."""
     from beagle.cost_tracker import TenantBudgetTracker
 
@@ -308,7 +313,7 @@ async def test_tenant_budget_summary_format():
 
 @pytest.mark.asyncio
 @needs_api_key
-async def test_bridge_delegation_roundtrip():
+async def test_bridge_delegation_roundtrip() -> None:
     """End-to-end test: DirectLLMClient → cost_tracker → tenant budget.
 
     Simulates a bridge delegation: generate with tracked_llm_call,
@@ -334,7 +339,7 @@ async def test_bridge_delegation_roundtrip():
             {"role": "system", "content": "You are a benchmark. Respond concisely."},
             {"role": "user", "content": "Say 'e2e_ok'"},
         ],
-        model="glm-5.1:cloud",
+        model=_fleet_default(),
         temperature=0.0,
         max_tokens=200,
         tenant_id="e2e-tenant",
