@@ -9,8 +9,8 @@ Resolves agent profiles through a deterministic fallback chain:
 
 Environment variables GOOSE_MODEL and GOOSE_PROVIDER override any resolved value.
 
-v13.22.4: agents.toml uses Jinja {{ preset.xxx }} variables that pull from
-config.toml [model_presets]. The SSOT for model names is config.toml —
+agents.toml uses Jinja {{ preset.xxx }} variables that pull from the
+active fleet card [presets.*]. The fleet card is the SSOT for model names —
 change a preset there and every agent in that category updates automatically.
 No model names are hardcoded in agents.toml.
 

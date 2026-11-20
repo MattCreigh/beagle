@@ -589,40 +589,6 @@ def list_routable_workflows() -> list[dict[str, Any]]:
     ]
 
 
-async def route_query_llm(query: str) -> RouteResult:
-    """Route a query using LLM-based semantic classification.
-
-    Uses instructor + OpenAI for structured output extraction.
-    Falls back to keyword routing on failure.
-
-    Requires config.toml [router] use_llm = true to activate.
-    """
-    try:
-        from ..ai.structured_output import classify_query
-
-        _merge_ondisk_workflows()
-        available = list(WORKFLOW_PATTERNS.keys())
-        classification = await classify_query(query, available)
-
-        if classification is not None:
-            # Validate workflow name
-            if classification.workflow not in WORKFLOW_PATTERNS:
-                classification.workflow = DEFAULT_WORKFLOW
-
-            return RouteResult(
-                workflow=classification.workflow,
-                confidence=classification.confidence,
-                reasoning=f"[LLM] {classification.reasoning}",
-            )
-
-        # Fallback if instructor unavailable
-        return route_query(query)
-
-    except Exception:  # ruff: ignore[BLE001]  # broad catch intentional
-        # Fall back to keyword routing on any failure
-        return route_query(query)
-
-
 if __name__ == "__main__":
     # Demo harness — run with: python -m beagle.core.router
     import logging

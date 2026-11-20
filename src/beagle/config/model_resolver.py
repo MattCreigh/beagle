@@ -8,21 +8,11 @@ Precedence (highest to lowest):
 4. Complexity routing (trivial→cheap, complex→large)
 5. config.toml [goose] default_model fallback
 
-MODEL ASSIGNMENT (Ollama Cloud — SSOT is config.toml [model_presets]):
-  preset.default          = minimax-m3:cloud      (primary workhorse)
-  preset.cheap            = gemma4:31b-cloud       (fast/cheap)
-  preset.orchestration    = glm-5.2:cloud          (multi-agent workflows)
-  preset.coding           = kimi-k2.7-code:cloud   (code-specialised)
-  preset.writing          = kimi-k2.6:cloud        (prose/synthesis)
-  preset.reasoning        = nemotron-3-ultra:cloud (deep reasoning)
-  preset.fact_checking    = qwen3.5:397b-cloud     (deterministic verification)
-  preset.deep_analysis    = deepseek-v4-pro:cloud  (profiling/debugging)
-  preset.devops           = deepseek-v4-flash:cloud (infrastructure)
-  preset.meta             = gemma4:31b-cloud        (self-improvement)
-
-agents.toml uses Jinja {{ preset.xxx }} variables that pull from
-config.toml [model_presets] — change config.toml and every agent
-updates automatically. No hardcoded model strings in agents.toml.
+MODEL ASSIGNMENT: the active fleet card [presets.*] is the SSOT
+(~/.config/beagle/beagle_inference_config/inference/, load order in
+_index.toml). agents.toml uses Jinja {{ preset.xxx }} variables that pull
+from it — change a preset there and every agent in that category updates.
+No hardcoded model strings in agents.toml, and none in this docstring.
 """
 
 from __future__ import annotations
