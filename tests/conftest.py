@@ -78,6 +78,31 @@ def _no_real_rag_reingest() -> Iterator[None]:
     set_default_reingest_disabled(False)
 
 
+@pytest.fixture(autouse=True)
+def _hermetic_routing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    """Keep the suite out of the operator's routing log and off live Clef.
+
+    ``route_query_to_workflow`` appends to ``[router] decision_log`` and,
+    with ``use_llm`` on, calls Clef over the network. Tests get the real
+    settings with the log redirected to ``tmp_path`` and ``use_llm`` off.
+    A test that wants Clef patches ``load_router_settings`` itself.
+    """
+    import dataclasses
+
+    from beagle.config import router_settings
+
+    real = router_settings.load_router_settings
+
+    def _hermetic() -> router_settings.RouterSettings:
+        return dataclasses.replace(
+            real(), use_llm=False, decision_log=tmp_path / "routing" / "decisions.jsonl"
+        )
+
+    monkeypatch.setattr(router_settings, "load_router_settings", _hermetic)
+    monkeypatch.setattr("beagle.core.routing_log.load_router_settings", _hermetic)
+    yield
+
+
 @pytest.fixture
 def tmp_workspace(tmp_path: Path) -> Path:
     ws = tmp_path / "workspace"

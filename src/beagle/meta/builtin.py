@@ -8,6 +8,8 @@ reports its state through :meth:`observe`.
 
 from __future__ import annotations
 
+from typing import Any
+
 from beagle.meta.process import BaseMetaProcess, register
 
 
@@ -128,15 +130,20 @@ class RoutingProcess(BaseMetaProcess):
             confidence_threshold,
             "minimum confidence to accept a route",
         )
+        self._apply("confidence_threshold", confidence_threshold)
 
-    def _apply(self, _knob: str, _value: object) -> None:
-        """No live subsystem to push to in this skeleton; the knob is stored.
+    def _apply(self, knob: str, value: Any) -> None:
+        """Push the threshold into the keyword router as τ_kw.
 
         Args:
             knob: The knob name.
             value: The new value.
 
         """
+        if knob == "confidence_threshold":
+            from beagle.core import router
+
+            router.ROUTING_THRESHOLD = float(value)
 
 
 class VerificationProcess(BaseMetaProcess):

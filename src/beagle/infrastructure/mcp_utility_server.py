@@ -185,6 +185,7 @@ from beagle.core.router import (  # ruff: ignore[E402]
     list_routable_workflows,
     route_query,
 )
+from beagle.core.routing_log import log_decision, new_decision  # ruff: ignore[E402]
 from beagle.core.workflow_loader import (  # ruff: ignore[E402]
     list_workflows,
     validate_workflow,
@@ -450,6 +451,9 @@ async def route_query_to_workflow(query: str) -> str:
     start_time = time.monotonic()
     try:
         result = route_query(query)
+        log_decision(
+            new_decision(query, result.workflow, result.confidence, result.workflow)
+        )
         duration = time.monotonic() - start_time
         record_metric("route_query_to_workflow", duration, success=True)
         logger.debug(f"[{correlation_id}] route_query_to_workflow completed in {duration:.4f}s")

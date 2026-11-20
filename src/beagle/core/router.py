@@ -319,6 +319,10 @@ WORKFLOW_PATTERNS: dict[str, dict[str, Any]] = {
 # Default workflow for unmatched queries
 DEFAULT_WORKFLOW = "research"
 
+# τ_kw: keyword confidence below this sends the query to Clef (when enabled).
+# Set at runtime by beagle.meta.builtin.RoutingProcess.
+ROUTING_THRESHOLD: float = 0.6
+
 # Whether the on-disk metaprompts catalog has been merged into WORKFLOW_PATTERNS.
 _ONDISK_MERGED = False
 
