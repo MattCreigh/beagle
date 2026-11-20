@@ -182,10 +182,10 @@ from beagle.config._config_path import find_recipes_dir  # ruff: ignore[E402]
 from beagle.config.config import get_config  # ruff: ignore[E402]
 from beagle.core.graph import run_workflow  # ruff: ignore[E402]
 from beagle.core.router import (  # ruff: ignore[E402]
+    decide_route,
     list_routable_workflows,
-    route_query,
 )
-from beagle.core.routing_log import log_decision, new_decision  # ruff: ignore[E402]
+from beagle.core.routing_log import log_decision  # ruff: ignore[E402]
 from beagle.core.workflow_loader import (  # ruff: ignore[E402]
     list_workflows,
     validate_workflow,
@@ -436,8 +436,9 @@ async def list_available_workflows() -> str:
 async def route_query_to_workflow(query: str) -> str:
     """Analyze a query and recommend the best workflow to handle it.
 
-    Uses keyword matching and optional LLM-based semantic classification
-    to route queries to the most appropriate workflow.
+    Keyword matching first. When config.toml [router] use_llm is on and the
+    keyword confidence is below tau_kw, Clef gives a second opinion: logged
+    only in "shadow" mode, used in "live" mode above tau_clef.
 
     Args:
         query: The user's query or task description
@@ -450,24 +451,26 @@ async def route_query_to_workflow(query: str) -> str:
     correlation_id = set_correlation_id()
     start_time = time.monotonic()
     try:
-        result = route_query(query)
-        log_decision(
-            new_decision(query, result.workflow, result.confidence, result.workflow)
-        )
+        result, record = await decide_route(query)
+        log_decision(record)
         duration = time.monotonic() - start_time
         record_metric("route_query_to_workflow", duration, success=True)
         logger.debug(f"[{correlation_id}] route_query_to_workflow completed in {duration:.4f}s")
-        return json.dumps(
-            {
-                "workflow": result.workflow,
-                "confidence": result.confidence,
-                "reasoning": result.reasoning,
-                "alternatives": [
-                    {"name": a[0], "score": round(a[1], 2)} for a in (result.alternatives or [])
-                ],
-            },
-            indent=2,
-        )
+        payload: dict[str, Any] = {
+            "workflow": result.workflow,
+            "confidence": result.confidence,
+            "reasoning": result.reasoning,
+            "alternatives": [
+                {"name": a[0], "score": round(a[1], 2)} for a in (result.alternatives or [])
+            ],
+        }
+        if record.clef_workflow is not None:
+            payload["clef"] = {
+                "workflow": record.clef_workflow,
+                "confidence": record.clef_confidence,
+                "mode": record.mode,
+            }
+        return json.dumps(payload, indent=2)
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as e:
         duration = time.monotonic() - start_time
         record_metric("route_query_to_workflow", duration, success=False)

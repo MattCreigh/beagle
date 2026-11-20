@@ -1,7 +1,7 @@
 """Evaluate Beagle routing against the labelled sets in tests/fixtures/routing_eval/.
 
 usage:
-    eval_routing.py workflows [--with-clef] [--out results.json]
+    PYTHONPATH=src eval_routing.py workflows [--with-clef] [--tau-clef T] [--out results.json]
     eval_routing.py tools [--k 5]
 
 ``workflows`` scores the keyword router (and, with ``--with-clef``, Clef and
@@ -55,19 +55,24 @@ def _acc(rows: list[dict[str, Any]], key: str) -> str:
     return f"{sum(r[key] for r in rows) / len(rows):6.3f}"
 
 
-def eval_workflows(with_clef: bool, out: Path | None) -> None:
+def eval_workflows(with_clef: bool, out: Path | None, tau_override: float | None = None) -> None:
     """Score workflow routing per slice and print the tables.
 
     Args:
         with_clef: Also call Clef and apply the combined routing rule.
         out: Optional path for per-row JSON results.
+        tau_override: τ_clef to use instead of config.toml [router].tau_clef.
 
     """
     from beagle.core import router
 
+    from beagle.config.router_settings import load_router_settings
+
     rows = _load("workflows.jsonl")
+    tau_clef = load_router_settings().tau_clef if tau_override is None else tau_override
+    clefs = _clef_all([r["query"] for r in rows]) if with_clef else [None] * len(rows)
     results: list[dict[str, Any]] = []
-    for row in rows:
+    for row, clef in zip(rows, clefs, strict=True):
         kw = router.route_query(row["query"])
         rec: dict[str, Any] = {
             **row,
@@ -76,7 +81,7 @@ def eval_workflows(with_clef: bool, out: Path | None) -> None:
             "kw_ok": kw.workflow == row["label"],
         }
         if with_clef:
-            rec.update(_clef_fields(row["query"], kw))
+            rec.update(_clef_fields(kw, clef, row["label"], tau_clef))
         results.append(rec)
 
     by_slice: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -87,7 +92,7 @@ def eval_workflows(with_clef: bool, out: Path | None) -> None:
         by_slice["kw_low" if low else "kw_high"].append(rec)
 
     cols = ["kw_ok"] + (["clef_ok", "combined_ok"] if with_clef else [])
-    print(f"tau_kw={router.ROUTING_THRESHOLD}")
+    print(f"tau_kw={router.ROUTING_THRESHOLD} tau_clef={tau_clef}")
     print(f"{'slice':<12}{'n':>5}  " + "  ".join(f"{c:>11}" for c in cols))
     for name in ("core", "no_match", "confusable", "kw_low", "kw_high", "ALL"):
         recs = by_slice.get(name, [])
@@ -111,8 +116,33 @@ def eval_workflows(with_clef: bool, out: Path | None) -> None:
         print(f"\nwrote {out}")
 
 
-def _clef_fields(_query: str, _kw: Any) -> dict[str, Any]:
-    raise SystemExit("needs WP-7")
+def _clef_all(queries: list[str]) -> list[Any]:
+    """Ask Clef about every query, at most 3 in flight (the client's cap)."""
+    import asyncio
+
+    from beagle.core import router
+
+    async def run() -> list[Any]:
+        return list(await asyncio.gather(*(router.ask_clef(q) for q in queries)))
+
+    return asyncio.run(run())
+
+
+def _clef_fields(kw: Any, clef: Any, label: str, tau_clef: float) -> dict[str, Any]:
+    """Score Clef alone and the routing rule (as if mode were "live")."""
+    from beagle.core import router
+
+    called = kw.confidence < router.ROUTING_THRESHOLD
+    take_clef = called and clef is not None and clef.confidence >= tau_clef
+    combined = clef.chosen if take_clef else kw.workflow
+    return {
+        "clef_called": called,
+        "clef_workflow": clef.chosen if clef else None,
+        "clef_confidence": clef.confidence if clef else None,
+        "clef_ok": clef is not None and clef.chosen == label,
+        "combined_workflow": combined,
+        "combined_ok": combined == label,
+    }
 
 
 def eval_tools(_k: int) -> None:
@@ -132,11 +162,12 @@ def main() -> None:
     wf = sub.add_parser("workflows")
     wf.add_argument("--with-clef", action="store_true")
     wf.add_argument("--out", type=Path)
+    wf.add_argument("--tau-clef", type=float, default=None)
     tl = sub.add_parser("tools")
     tl.add_argument("--k", type=int, default=5)
     args = parser.parse_args()
     if args.cmd == "workflows":
-        eval_workflows(args.with_clef, args.out)
+        eval_workflows(args.with_clef, args.out, args.tau_clef)
     else:
         eval_tools(args.k)
 

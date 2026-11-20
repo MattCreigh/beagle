@@ -15,7 +15,11 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from beagle.bridges.clef_client import ClefChoice, ClefDecision
+    from beagle.core.routing_log import RoutingDecision
 
 logger = logging.getLogger(__name__)
 
@@ -592,6 +596,93 @@ def list_routable_workflows() -> list[dict[str, Any]]:
         for workflow, config in WORKFLOW_PATTERNS.items()
     ]
 
+
+
+# ── Clef second opinion (plans/clef-routing-2026-11-20.xml) ──────────────────
+#
+# route_by_clef ⇔ use_llm ∧ (mode = live) ∧ (kw_conf < τ_kw) ∧ clef_ok ∧ (clef_conf ≥ τ_clef)
+# call_clef     ⇔ use_llm ∧ (kw_conf < τ_kw)
+# route_by_kw   ⇔ ¬route_by_clef
+
+_OPTION_TEXT_MAX = 200
+
+
+def workflow_question() -> ClefChoice:
+    """Build the Clef choice question over every routable workflow.
+
+    Returns:
+        One choice question; option text is each workflow's description
+        (or its name when it has none), capped at 200 characters.
+
+    """
+    from beagle.bridges.clef_client import ClefChoice
+
+    _merge_ondisk_workflows()
+    options = {
+        name: (str(cfg.get("description") or name))[:_OPTION_TEXT_MAX]
+        for name, cfg in WORKFLOW_PATTERNS.items()
+    }
+    return ClefChoice("workflow", "Which workflow should handle this request?", options)
+
+
+async def ask_clef(query: str) -> ClefDecision | None:
+    """Ask Clef which workflow fits the query.
+
+    Args:
+        query: The user query.
+
+    Returns:
+        Clef's decision, or None when Clef is unavailable.
+
+    """
+    from beagle.bridges.clef_client import ClefClient
+
+    return await ClefClient().decide(query, workflow_question())
+
+
+async def decide_route(query: str) -> tuple[RouteResult, RoutingDecision]:
+    """Route a query with the keyword router and, when uncertain, Clef.
+
+    Args:
+        query: The user query.
+
+    Returns:
+        The route to return to the caller, and the record to log.
+
+    """
+    from beagle.config.router_settings import load_router_settings
+    from beagle.core.routing_log import new_decision
+
+    settings = load_router_settings()
+    kw = route_query(query)
+    if not settings.use_llm or kw.confidence >= ROUTING_THRESHOLD:
+        mode = settings.mode if settings.use_llm else "off"
+        return kw, new_decision(query, kw.workflow, kw.confidence, kw.workflow, mode=mode)
+
+    clef = await ask_clef(query)
+    final = kw
+    if (
+        clef is not None
+        and settings.mode == "live"
+        and clef.confidence >= settings.tau_clef
+    ):
+        final = RouteResult(
+            workflow=clef.chosen,
+            confidence=round(clef.confidence, 4),
+            reasoning=f"[clef] chosen over keyword route {kw.workflow!r}",
+            alternatives=[(kw.workflow, kw.confidence)],
+        )
+    record = new_decision(
+        query,
+        kw.workflow,
+        kw.confidence,
+        final.workflow,
+        mode=settings.mode,
+        clef_workflow=clef.chosen if clef else None,
+        clef_confidence=clef.confidence if clef else None,
+        clef_latency_s=clef.latency_s if clef else None,
+    )
+    return final, record
 
 if __name__ == "__main__":
     # Demo harness — run with: python -m beagle.core.router

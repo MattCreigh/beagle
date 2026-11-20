@@ -201,7 +201,7 @@ class TestRouteQueryToWorkflow:
     """Tests for route_query_to_workflow."""
 
     @pytest.mark.asyncio
-    @patch("beagle.infrastructure.mcp_utility_server.route_query")
+    @patch("beagle.core.router.route_query")
     async def test_returns_routing_result(self, mock_route: Any) -> None:
         """Should return workflow recommendation with confidence."""
         mock_result = MagicMock()
