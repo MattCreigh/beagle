@@ -95,3 +95,19 @@ class TestSyncValidateQueryInAsyncContext:
         is_valid, msg = validate_query("What is Python?", mock_firewall=True)
         assert is_valid is True
         assert msg == ""
+
+
+@pytest.mark.asyncio
+async def test_async_review_backtick_chmod_is_allowed() -> None:
+    """v14.1: quoting a reviewed command is not the same as running it."""
+    is_valid, msg = await validate_query_async(
+        "Add a regression test for `chmod 777` validation", mock_firewall=True
+    )
+    assert is_valid is True, msg
+
+
+@pytest.mark.asyncio
+async def test_async_query_above_old_firewall_cap_passes() -> None:
+    """v14.1: the firewall must not impose a second 20k cap."""
+    is_valid, msg = await validate_query_async("x" * 20_001, mock_firewall=True)
+    assert is_valid is True, msg

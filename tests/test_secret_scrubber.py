@@ -130,3 +130,12 @@ class TestSecretScrubberCaching:
         r1 = scrub_secrets("password=secret123")
         r2 = scrub_secrets("no secrets here")
         assert r1 != r2
+
+
+def test_short_token_identifier_not_redacted() -> None:
+    """v14.1: opaque token values start at 12 chars, avoiding prose false positives."""
+    assert scrub_secrets("token=abcdef") == "token=abcdef"
+
+
+def test_long_token_value_still_redacted() -> None:
+    assert "REDACTED" in scrub_secrets("token=abc123def456")

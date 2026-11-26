@@ -432,6 +432,95 @@ async def list_available_workflows() -> str:
         raise
 
 
+
+# ── Tool shortlist (suggest_tools) ──────────────────────────────────────────
+#
+# <invariant>
+# suggest_tools never hides or removes a tool. It returns a ranked
+# shortlist plus pinned tools; every tool stays callable. Option text is
+# the first sentence of each description, capped at 200 characters, to
+# limit what a poisoned description can inject into the decision.
+# </invariant>
+
+_SHORTLIST_TEXT_MAX = 200
+_tool_catalog: Callable[[], list[tuple[str, str]]] | None = None
+
+
+def set_tool_catalog(provider: Callable[[], list[tuple[str, str]]]) -> None:
+    """Install the (name, description) source for suggest_tools.
+
+    The unified server calls this after it has absorbed every group, so the
+    shortlist covers the whole surface. Standalone, the utility server's own
+    tools are used.
+
+    Args:
+        provider: Returns the live (name, description) pairs.
+
+    """
+    global _tool_catalog
+    _tool_catalog = provider
+
+
+def _catalog() -> list[tuple[str, str]]:
+    if _tool_catalog is not None:
+        return _tool_catalog()
+    return [(t.name, t.description or "") for t in mcp._tool_manager.list_tools()]
+
+
+def _first_sentence(text: str) -> str:
+    head = re.split(r"(?<=[.!?])\s|\n", text.strip(), maxsplit=1)[0]
+    return head[:_SHORTLIST_TEXT_MAX]
+
+
+@mcp.tool()
+async def suggest_tools(query: str, k: int = 5) -> str:
+    """Suggest the tools most likely to handle a request (a shortlist only).
+
+    Clef ranks every live tool for the query. The result is advisory: no tool
+    is hidden, and the pinned tools from config.toml [router.tool_shortlist]
+    are always included.
+
+    Args:
+        query: The request to find tools for.
+        k: Shortlist size, clamped to 1..20.
+
+    Returns:
+        JSON with "tools" (top-k names by probability), "probabilities",
+        "pinned", and "source" ("clef" or "unavailable").
+
+    """
+    from beagle.bridges.clef_client import ClefChoice, ClefClient
+    from beagle.config.router_settings import load_router_settings
+
+    _check_mcp_rate_limit()
+    correlation_id = set_correlation_id()
+    start_time = time.monotonic()
+    k = max(1, min(20, k))
+    pinned = list(load_router_settings().pinned_tools)
+    options = {
+        name: _first_sentence(desc) or name
+        for name, desc in _catalog()
+        if name != "suggest_tools"
+    }
+    question = ClefChoice("tool", "Which tool should handle this request?", options)
+    decision = await ClefClient().decide(query, question)
+    duration = time.monotonic() - start_time
+    record_metric("suggest_tools", duration, success=decision is not None)
+    logger.debug(f"[{correlation_id}] suggest_tools completed in {duration:.4f}s")
+    if decision is None:
+        return json.dumps({"tools": [], "pinned": pinned, "source": "unavailable"}, indent=2)
+    ranked = sorted(decision.probabilities, key=decision.probabilities.__getitem__, reverse=True)
+    top = ranked[:k]
+    return json.dumps(
+        {
+            "tools": top,
+            "probabilities": {name: decision.probabilities[name] for name in top},
+            "pinned": pinned,
+            "source": "clef",
+        },
+        indent=2,
+    )
+
 @mcp.tool()
 async def route_query_to_workflow(query: str) -> str:
     """Analyze a query and recommend the best workflow to handle it.
@@ -1179,9 +1268,16 @@ async def _run_workflow_impl(
                     errors=len(result.get("errors", []) or []),
                 )
             )
-        # Scrub secrets from output
-        final_report = scrub_secrets(result.get("final_report", ""))
-        execution_ctx = scrub_secrets(result.get("raw_execution_context", ""))
+        # Scrub secrets from output. Preserve silent-amputation metadata so
+        # callers can distinguish partial output from a complete report.
+        _final_report_raw = result.get("final_report", "")
+        _execution_ctx_raw = result.get("raw_execution_context", "")
+        final_report = scrub_secrets(_final_report_raw)
+        execution_ctx = scrub_secrets(_execution_ctx_raw)
+        _scrub_truncated = {
+            "final_report_truncated": "TRUNCATED FOR SCRUBBING" in final_report,
+            "execution_context_truncated": "TRUNCATED FOR SCRUBBING" in execution_ctx,
+        }
 
         # v1.0.2 (P-fix2): 3-way terminal status. The previous logic
         # was a 2-way 'completed' | 'completed_with_errors' that
@@ -1224,6 +1320,7 @@ async def _run_workflow_impl(
                 "research_plan": result.get("research_plan", ""),
                 "verified_facts": result.get("verified_facts", ""),
                 "execution_context_preview": execution_ctx[:2000],
+                "scrubbing": _scrub_truncated,
                 "completed_nodes": result.get("completed_nodes", []),
                 "total_tokens": result.get("total_tokens", 0),
                 "total_cost_usd": result.get("total_cost", 0.0),
@@ -1843,7 +1940,10 @@ async def submit_code(code: str, language: str = "python") -> str:
             },
             indent=2,
         )
-    is_valid, reason = validate_python_code_ast(code)
+    # v14.1: governance review is advisory, not an execution gate. Review in
+    # non-strict mode so normal imports/calls are not rejected; dangerous
+    # receiver calls still fail.
+    is_valid, reason = validate_python_code_ast(code, strict=False)
     if is_valid:
         return json.dumps(
             {"verdict": "approved", "findings": []},
@@ -1881,7 +1981,9 @@ async def validate_security(code: str) -> str:
     _check_mcp_rate_limit()
     from beagle.security.ast_validator import validate_python_code_ast
 
-    is_valid, reason = validate_python_code_ast(code)
+    # v14.1: advisory review; strict execution policy belongs to the sandbox,
+    # not the validator. Dangerous receiver calls still fail.
+    is_valid, reason = validate_python_code_ast(code, strict=False)
     if is_valid:
         return json.dumps(
             {

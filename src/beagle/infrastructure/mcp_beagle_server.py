@@ -740,6 +740,12 @@ def build_app() -> FastMCP:
     if not _CORE_REPORTS:
         _load_core_groups()
         reconcile_plugins(reason="startup")
+        from . import mcp_utility_server
+
+        # suggest_tools must rank the whole unified surface, plugins included.
+        mcp_utility_server.set_tool_catalog(
+            lambda: [(t.name, t.description or "") for t in app._tool_manager.list_tools()]
+        )
     return app
 
 

@@ -144,14 +144,47 @@ def _clef_fields(kw: Any, clef: Any, label: str, tau_clef: float) -> dict[str, A
     }
 
 
-def eval_tools(_k: int) -> None:
-    """Score the suggest_tools shortlist (Recall@k).
+def eval_tools(k: int) -> None:
+    """Score the suggest_tools shortlist: Recall@k on labelled rows.
+
+    For the "none" slice no tool is correct; the script reports how often
+    Clef's top tool has probability below 0.5 (Clef unsure), for reference.
 
     Args:
-        _k: Shortlist size.
+        k: Shortlist size.
 
     """
-    raise SystemExit("needs WP-9")
+    import asyncio
+
+    from beagle.infrastructure import mcp_beagle_server, mcp_utility_server
+
+    mcp_beagle_server.build_app()
+    rows = _load("tools.jsonl")
+
+    async def run() -> list[dict[str, Any]]:
+        outs = await asyncio.gather(
+            *(mcp_utility_server.suggest_tools(r["query"], k) for r in rows)
+        )
+        return [json.loads(o) for o in outs]
+
+    outs = asyncio.run(run())
+    core = [(r, o) for r, o in zip(rows, outs, strict=True) if r["label"] != "none"]
+    none = [(r, o) for r, o in zip(rows, outs, strict=True) if r["label"] == "none"]
+    unavailable = sum(o["source"] != "clef" for o in outs)
+    hits = [r["label"] in o["tools"] for r, o in core]
+    top1 = [bool(o["tools"]) and o["tools"][0] == r["label"] for r, o in core]
+    print(f"rows={len(rows)} unavailable={unavailable}")
+    if core:
+        print(
+            f"Recall@{k}={sum(hits) / len(hits):.3f}  "
+            f"top1={sum(top1) / len(top1):.3f}  n={len(core)}"
+        )
+    else:
+        print(f"Recall@{k}=  -    top1=  -    n=0")
+    unsure = sum(1 for _, o in none if o["tools"] and o["probabilities"][o["tools"][0]] < 0.5)
+    print(f"none slice: top tool p<0.5 in {unsure}/{len(none)}")
+    misses = Counter(r["label"] for (r, _), h in zip(core, hits, strict=True) if not h)
+    print("most-missed tools:", misses.most_common(10))
 
 
 def main() -> None:

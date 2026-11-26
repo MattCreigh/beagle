@@ -84,6 +84,18 @@ _READ_ONLY_ALLOW = frozenset(
         "diff",
         "log",
         "help",
+        # v14.1: these are the actual read-only MCP surfaces. An allowlist
+        # containing only "read"/"list" aliases blocks benign orchestration
+        # introspection, making read-only mode unusable in practice.
+        "rag_search",
+        "rag_status",
+        "code_search",
+        "web_search",
+        "code_context",
+        "list_workflows",
+        "get_metrics",
+        "beagle_system_status",
+        "validate_security",
     }
 )
 READ_ONLY_PERMISSION_CONTEXT = ToolPermissionContext(allow_names=set(_READ_ONLY_ALLOW))

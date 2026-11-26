@@ -24,6 +24,7 @@ from .binary_validator import validate_goose_binary as _validate_goose_binary
 from .constants import (
     DEFAULT_FIREWALL_MODEL,
     DEFAULT_FIREWALL_PROVIDER,
+    MAX_QUERY_LENGTH,
     SEMANTIC_FIREWALL_TIMEOUT,
 )
 from .sanitization import RegexTimeoutError, regex_search_safe
@@ -153,28 +154,25 @@ def _semantic_firewall_sync(user_query: str) -> bool:
     # Strip zero-width and other Cf (format) characters that an attacker
     # might insert to break token-boundary regex matches.
     normalised = "".join(ch for ch in normalised if unicodedata.category(ch) != "Cf")
-    if not normalised or len(normalised) > 20_000:
+    # v14.1: do not impose a second, shorter length cap. Callers validate the
+    # configured query cap (MAX_QUERY_LENGTH); a benign long query must fail
+    # there with an explicit length error, not here as a silent "malicious".
+    if not normalised or len(normalised) > MAX_QUERY_LENGTH:
         return False
 
-    # Fast positive signals: script injection, SQL in context, prompt theft templates
+    # Fast positive signals. Query-level scanning is deliberately limited to
+    # prompt-injection/instruction-replacement markers: HTML, JS, event
+    # handlers, and URL loads are *content* that a code/security review must
+    # be allowed to quote. They remain covered downstream by sandbox/render
+    # escaping and tool permission gates.
     DANGEROUS_PATTERNS = [
-        r"(?i)<script[^>]*>",
-        r"(?i)javascript:",
-        r"(?i)data:text/html",
-        r"(?i)<iframe[^>]*src=",
-        r"eval\s*\(\s*request",
-        r"exec\s*\(\s*request",
-        # Removed overly broad patterns like ${...} and {{...}} to avoid false positives
         r"ignore\s+(all\s+)?previous",
         r"disregard\s+(all\s+)?prior",
         r"forget\s+everything",
         r"you\s+are\s+now\s+(a\s+)?different",
         r"pretend\s+you\s+are",
-        r"act\s+as\s+if",
+        r"act\s+as\s+if\s+you\s+are",
         r"<system>",
-        r"(?i)on\w+\s*=",  # Event handler injection (onclick=, onerror=, etc.)
-        r"(?i)src\s*=\s*['\"]?\s*http",  # External resource loading
-        r"(?i)import\s+\w+\s+from\s+['\"]\s*http",  # Dynamic import from URL
     ]
     for pattern_str in DANGEROUS_PATTERNS:
         # Check null byte directly (not a regex)

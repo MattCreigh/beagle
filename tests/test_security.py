@@ -550,3 +550,9 @@ class TestSecurityContext:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_env_example_template_is_allowed() -> None:
+    """v14.1: the documented .env.example template is not a live secret file."""
+    is_valid, error = validate_file_path(".env.example", allow_absolute=False)
+    assert is_valid is True, error

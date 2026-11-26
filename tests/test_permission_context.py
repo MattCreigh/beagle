@@ -43,12 +43,28 @@ def test_read_only_allows_known_read_tools() -> None:
         assert not READ_ONLY_PERMISSION_CONTEXT.blocks(tool), f"{tool} should be allowed"
 
 
+def test_actual_read_only_mcp_tools_are_allowed() -> None:
+    """v14.1: named MCP read surfaces must not be blocked by exact-name matching."""
+    for tool in [
+        "rag_search",
+        "rag_status",
+        "code_search",
+        "web_search",
+        "code_context",
+        "list_workflows",
+        "get_metrics",
+        "beagle_system_status",
+        "validate_security",
+    ]:
+        assert not READ_ONLY_PERMISSION_CONTEXT.blocks(tool), f"{tool} should be allowed"
+
+
 def test_unknown_tool_fails_closed() -> None:
     """A tool not in the allowlist (even a benign-sounding one) is blocked —
     this is the D-15 fail-closed guarantee."""
-    assert READ_ONLY_PERMISSION_CONTEXT.blocks("list_workflows")
-    assert READ_ONLY_PERMISSION_CONTEXT.blocks("get_metrics")
-    assert READ_ONLY_PERMISSION_CONTEXT.blocks("beagle_system_status")
+    assert READ_ONLY_PERMISSION_CONTEXT.blocks("deploy_stack")
+    assert READ_ONLY_PERMISSION_CONTEXT.blocks("remove_container")
+    assert READ_ONLY_PERMISSION_CONTEXT.blocks("run_workflow")
 
 
 def test_allow_names_is_explicit_not_deny_based() -> None:
@@ -62,3 +78,9 @@ def test_from_iterables_allow_names_fails_closed() -> None:
     assert ctx.blocks("write_file")
     assert ctx.blocks("list_workflows")
     assert not ctx.blocks("read")
+
+
+def test_actual_read_only_surfaces_not_blocked() -> None:
+    """v14.1: read-only mode must work on the real MCP surface."""
+    for tool in ("rag_search", "code_search", "list_workflows", "beagle_system_status"):
+        assert not READ_ONLY_PERMISSION_CONTEXT.blocks(tool), tool

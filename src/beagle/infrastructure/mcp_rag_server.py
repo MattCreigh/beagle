@@ -222,14 +222,13 @@ except ImportError:
 # ──────────────────────────────────────────────────────────────────────────────
 try:
     from beagle.security import scrub_output, scrub_secrets
-except ImportError:
-    logger.warning("security.py not found. Using passthrough scrubbers.")
-
-    def scrub_output(text: str, _additional_patterns: list[str] | None = None) -> str:  # type: ignore[misc]
-        return text
-
-    def scrub_secrets(text: str) -> str:
-        return text
+except ImportError as exc:
+    # v14.1: fail closed. Silent passthrough scrubbers turn a missing security
+    # dependency into unredacted secret egress under a healthy-looking tool.
+    raise RuntimeError(
+        "Security scrubbers are unavailable; refusing to expose RAG results "
+        "without secret scrubbing. Install/repair beagle.security."
+    ) from exc
 
 
 # ──────────────────────────────────────────────────────────────────────────────

@@ -919,43 +919,67 @@ class DAGOrchestrator:
             node = self.nodes[current_node_name]
             logger.info(f"Transitioning to Node: {node.name}")
 
-            # v0.3.0: Guardian approval check before execution
+            # v0.3.0 + v14.1: Guardian approval check before execution. Any
+            # non-approved outcome blocks the node. NEEDS_HUMAN is not implicit
+            # consent, and an unavailable Guardian is not an approval.
+            _gmod = _get_guardian_mod()
+            if _gmod is None:
+                logger.error(
+                    f"[{self.workflow_id}] Guardian unavailable — refusing node "
+                    f"{node.name} (fail closed)"
+                )
+                self.state.errors.append(
+                    f"Guardian unavailable - node {node.name} was not executed"
+                )
+                return self.state
             try:
-                _gmod = _get_guardian_mod()
-                if _gmod:
-                    guardian = _gmod.get_guardian()
-                    action = _gmod.GuardianAction(
-                        action_type="workflow_node",
-                        description=f"Execute workflow node: {node.name}",
-                        details={
-                            "node_name": node.name,
-                            "skill_name": getattr(node, "skill_name", ""),
-                            "workflow_id": self.workflow_id,
-                        },
-                        risk_level=_gmod.RiskLevel.MEDIUM
-                        if getattr(node, "require_approval", False)
-                        else _gmod.RiskLevel.LOW,
+                guardian = _gmod.get_guardian()
+                action = _gmod.GuardianAction(
+                    action_type="workflow_node",
+                    description=f"Execute workflow node: {node.name}",
+                    details={
+                        "node_name": node.name,
+                        "skill_name": getattr(node, "skill_name", ""),
+                        "workflow_id": self.workflow_id,
+                    },
+                    risk_level=_gmod.RiskLevel.MEDIUM
+                    if getattr(node, "require_approval", False)
+                    else _gmod.RiskLevel.LOW,
+                )
+                result = guardian.check_approval(action)
+                if not result.is_approved():
+                    decision = result.decision.value
+                    logger.warning(
+                        f"[{self.workflow_id}] Guardian {decision} node {node.name}"
                     )
-                    result = guardian.check_approval(action)
-                    if result.decision == _gmod.ApprovalDecision.DENIED:
-                        logger.warning(f"[{self.workflow_id}] Guardian DENIED node {node.name}")
-                        self.state.errors.append(f"Guardian denied execution of node {node.name}")
-                        # Skip to next node
-                        self.state.completed_nodes.append(node.name)
-                        next_node_name = None
-                        for condition, target_node in self.transitions.get(current_node_name, []):
-                            if condition(self.state):
-                                next_node_name = target_node
-                                break
-                        current_node_name = next_node_name
-                        continue
+                    self.state.errors.append(
+                        f"Guardian {decision} execution of node {node.name}"
+                    )
+                    # Skip to next node; do not execute on NEEDS_HUMAN/TIMEOUT.
+                    self.state.completed_nodes.append(node.name)
+                    next_node_name = None
+                    for condition, target_node in self.transitions.get(current_node_name, []):
+                        if condition(self.state):
+                            next_node_name = target_node
+                            break
+                    current_node_name = next_node_name
+                    continue
             except (
                 ImportError,
                 AttributeError,
                 KeyError,
                 OSError,
-            ) as e:  # catch: NARROWED  # RATIONALE=guardian module unavailable or state-schema drift
-                logger.debug(f"Guardian check skipped: {e}")
+            ) as e:
+                # v14.1: a Guardian exception is not an approval. The catch is
+                # narrow, but its action is fail-closed, not fail-open.
+                logger.error(
+                    f"[{self.workflow_id}] Guardian check failed for {node.name}: {e} "
+                    "(fail closed)"
+                )
+                self.state.errors.append(
+                    f"Guardian check failed - node {node.name} was not executed"
+                )
+                return self.state
 
             # Phase 1 (fault-recovery hardening): write the node's in-flight
             # state to the Redis Streams WAL BEFORE execution and a completion

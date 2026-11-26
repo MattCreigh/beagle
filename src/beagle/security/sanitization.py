@@ -182,14 +182,14 @@ def _scrub_secrets_impl(text: str) -> str:
             try:
                 compiled = re2.compile(pattern_str)
                 result = compiled.sub("[REDACTED]", result)
-            except Exception as re2_err:  # ruff: ignore[BLE001]  # broad catch intentional
-                # SECURITY: If re2 C++ crashes on a pattern, fail-closed
-                # rather than falling back to stdlib re (ReDoS risk).
-                logger.error(
-                    f"[SECURITY] re2 failed on pattern {pattern_str[:50]}: {re2_err}. "
-                    f"Pattern skipped — FAIL CLOSED, no stdlib re fallback."
-                )
-                result = old_result
+            except Exception as re2_err:
+                # v14.1: actually fail closed. Returning `old_result` made this
+                # comment a lie: an RE2 fault silently returned unredacted text.
+                # A failed security transform must not masquerade as a
+                # successful one.
+                raise RuntimeError(
+                    f"Secret scrubbing failed on pattern {pattern_str[:50]}: {re2_err}"
+                ) from re2_err
             if old_result != result:
                 patterns_processed += 1
         except re.error:
@@ -225,13 +225,17 @@ def scrub_secrets(text: str) -> str:
     if not text:
         return text
 
-    # Cap input length before evaluation
+    # Cap input length before evaluation. Never silently amputate: emit an
+    # explicit marker so callers know the returned artifact is partial.
     MAX_SCRUB_LENGTH = 1_000_000  # 1MB
     if len(text) > MAX_SCRUB_LENGTH:
         logger.warning(
             f"[SECURITY] Input too long for secret scrubbing ({len(text)} chars), truncating"
         )
-        text = text[:MAX_SCRUB_LENGTH]
+        text = text[:MAX_SCRUB_LENGTH] + (
+            "\n[TRUNCATED FOR SCRUBBING: original length "
+            f"{len(text) + 0}]"
+        )
 
     # Use cached version for repeated inputs
     return _scrub_secrets_cached(text)

@@ -301,7 +301,15 @@ async def validate_query_async(query: str, mock_firewall: bool = False) -> tuple
         return is_valid, error
 
     if not mock_firewall:
-        from .firewall import semantic_firewall
+        from .firewall import semantic_firewall, validate_firewall_model
+
+        try:
+            # v14.1: validate the configured firewall model BEFORE accepting a
+            # query. Otherwise every query fails closed with a generic
+            # "failed security check" instead of the actionable config fault.
+            validate_firewall_model()
+        except RuntimeError as exc:
+            return False, f"Semantic firewall unavailable (configuration error): {exc}"
 
         try:
             is_safe = await semantic_firewall(query)
@@ -359,17 +367,15 @@ def _validate_query_core(query: object) -> tuple[bool, str]:
         backtick_content = re.findall(r"`([^`]+)`", query)
         for content in backtick_content:
             # Allow code examples, but flag dangerous commands
+            # Only block commands whose value is dominated by destruction or
+            # exfiltration. chmod/chown/dd/nc are common review/test subjects
+            # and are not themselves execution attempts.
             dangerous_cmds = [
                 "rm -rf",
                 "curl | sh",
                 "wget | sh",
                 "> /dev/",
-                "chmod",
-                "chown",
-                "dd if=",
                 "mkfs",
-                "nc ",
-                "ncat ",
                 "bash -i",
                 "/dev/tcp/",
             ]
@@ -546,7 +552,13 @@ def validate_file_path(
     if base_dir:
         paths_to_check.add(str(resolved))
     for check_path in paths_to_check:
+        check_basename = os.path.basename(check_path)
         for d in dangerous:
+            # v14.1: templates are not live environment files. The doctrine
+            # explicitly permits .env.example; do not let a substring check
+            # make the documented template unreadable.
+            if d == ".env" and check_basename == ".env.example":
+                continue
             if d in check_path:
                 return False, f"Access to sensitive path not allowed: {d}"
 

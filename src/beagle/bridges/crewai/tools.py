@@ -36,7 +36,6 @@ class BeagleCrewAITool:
         # Guardian approval check
         try:
             from beagle.guardian import (
-                ApprovalDecision,
                 GuardianAction,
                 RiskLevel,
                 get_guardian,
@@ -50,17 +49,16 @@ class BeagleCrewAITool:
                 risk_level=RiskLevel.LOW,
             )
             result = guardian.check_approval(action)
-            if result.decision == ApprovalDecision.DENIED:
-                return f"Tool {self.name} denied by Guardian"
+            if not result.is_approved():
+                return f"Tool {self.name} blocked by Guardian ({result.decision.value})"
         except ImportError as exc:
-            # A security control that cannot load must be loud. Logged at error,
-            # not warning: the tool runs WITHOUT a Guardian approval check.
+            # v14.1: a security control that cannot load is fail closed.
             logger.error(
-                "Cannot import the Guardian approval check (%s); tool %r is executing "
-                "with NO approval gate.",
+                "Cannot import the Guardian approval check (%s); tool %r is denied.",
                 exc,
                 self.name,
             )
+            return f"Tool {self.name} unavailable: Guardian approval gate failed to load"
 
         # Execute
         if asyncio.iscoroutinefunction(self._func):

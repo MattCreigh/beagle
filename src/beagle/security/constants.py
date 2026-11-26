@@ -61,9 +61,10 @@ SECRET_PATTERNS = [
     # API keys and tokens (two patterns: space-separated and key=value)
     r"(?i)(api[_-]?key|apikey)\s*[=:]\s*['\"]?[a-zA-Z0-9_\-]{20,}['\"]?",
     r"(?i)(bearer|token)\s+[a-zA-Z0-9_\-\.]{20,}",
-    # bearer/token followed by space or equals (e.g. "Bearer eyJ...", "token=eyJ...")
-    # SECURITY: token=<value> with short values (6+ chars) also needs redaction
-    r"(?i)(bearer|token)\s*[=:]\s*['\"]?[a-zA-Z0-9_\-\.]{6,}['\"]?",
+    # bearer/token followed by space or equals. 12+ is the practical minimum
+    # for bearer-style opaque values; 6-char values hit normal identifiers in
+    # prose/code ("token=abcdef") and destroyed non-secret content.
+    r"(?i)(bearer|token)\s*[=:]\s*['\"]?[a-zA-Z0-9_\-\.]{12,}['\"]?",
     # auth/authorization (20+ char threshold for long bearer tokens)
     r"(?i)(auth|authorization)\s*[=:]\s*['\"]?[a-zA-Z0-9_\-\.]{20,}['\"]?",
     # Passwords and secrets (6+ char threshold: common passwords like "hunter2" must be caught)

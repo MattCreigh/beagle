@@ -329,3 +329,27 @@ match command:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_asyncio_run_is_normal_orchestration_code() -> None:
+    """v14.1: asyncio is normal orchestration code, not a dangerous import."""
+    import asyncio
+
+    valid, msg = validate_python_code_ast(
+        "import asyncio\n\nasync def main() -> None:\n    return None\n\n"
+        "asyncio.run(main())\n"
+    )
+    assert valid, msg
+    assert asyncio is not None
+
+
+def test_local_run_function_is_not_a_dangerous_module_call() -> None:
+    """v14.1: receiver calls must be resolved (subprocess.run), not assumed."""
+    valid, msg = validate_python_code_ast("def run() -> int:\n    return 1\n\nrun()\n")
+    assert valid, msg
+
+
+def test_plain_run_governance_mode_passes() -> None:
+    """v14.1: advisory governance runs in non-strict mode."""
+    valid, msg = validate_python_code_ast("import os\n", strict=False)
+    assert valid, msg

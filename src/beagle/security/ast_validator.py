@@ -86,6 +86,8 @@ def _validate_import_node(
                     "io",
                     "struct",
                     "zlib",
+                    "asyncio",
+                    "types",
                 }
             )
             if allowed_imports is not None:
@@ -168,8 +170,9 @@ class _SecurityASTVisitor(ast.NodeVisitor):
         if isinstance(func, ast.Name):
             if func.id in DANGEROUS_CALLS:
                 self._fail(f"Dangerous function call: {func.id}")
-            if func.id in DANGEROUS_MODULE_CALLS:
-                self._fail(f"Dangerous module call: {func.id}")
+            # v14.1: do not treat every local/builtin named run/call/... as a
+            # dangerous module call. The receiver-aware Attribute branch below
+            # covers os.*, subprocess.*, shutil.*, etc.
             if func.id == "open":
                 self._check_open_call(node)
             if func.id == "b64decode":
@@ -177,8 +180,16 @@ class _SecurityASTVisitor(ast.NodeVisitor):
         elif isinstance(func, ast.Attribute):
             if func.attr in DANGEROUS_CALLS:
                 self._fail(f"Dangerous function call: {func.attr}")
-            if func.attr in DANGEROUS_MODULE_CALLS:
-                self._fail(f"Dangerous module call: {func.attr}")
+            receiver_name = (
+                func.value.id
+                if isinstance(func.value, ast.Name)
+                else getattr(func.value, "attr", "")
+            )
+            receiver_is_dangerous = (
+                isinstance(func.value, ast.Name) and receiver_name in DANGEROUS_MODULES
+            )
+            if receiver_is_dangerous and func.attr in DANGEROUS_MODULE_CALLS:
+                self._fail(f"Dangerous module call: {receiver_name}.{func.attr}")
             if (
                 isinstance(func.value, ast.Name)
                 and func.value.id in DANGEROUS_MODULES
