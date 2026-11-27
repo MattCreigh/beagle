@@ -164,11 +164,6 @@ def test_config() -> dict[str, Any]:
             "timeout_seconds": 30,
         },
         "workspace_root": "/tmp/beagle_test_workspace",
-        "feature_flags": {
-            "turboquant": True,
-            "rag_sync": False,
-            "mcp_openclaw": False,
-        },
         "security": {
             "scrub_secrets_in_logs": True,
             "ast_validator": True,

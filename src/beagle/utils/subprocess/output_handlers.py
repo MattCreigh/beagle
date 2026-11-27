@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import re
@@ -251,6 +252,128 @@ async def _streaming_read(
         )
         stdout_text = stdout_text + "\n</final_answer>"
         stdout_lines = [stdout_text]
+    stdout_bytes = "".join(stdout_lines).encode("utf-8", errors="replace")
+    stderr_bytes = "".join(stderr_lines).encode("utf-8", errors="replace")
+    return stdout_bytes, stderr_bytes
+
+
+def _stream_json_event_has_final_answer(line: str) -> bool:
+    """Return True only for an assistant text event closing final_answer.
+
+    Tool responses are separate JSON events and are never treated as an
+    assistant answer, even when their payloads contain the literal tag.
+    """
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return False
+    if not isinstance(event, dict) or event.get("type") != "message":
+        return False
+    message = event.get("message")
+    if not isinstance(message, dict) or message.get("role") != "assistant":
+        return False
+    content = message.get("content")
+    if not isinstance(content, list):
+        return False
+    for item in content:
+        if (
+            isinstance(item, dict)
+            and item.get("type") == "text"
+            and isinstance(item.get("text"), str)
+            and _STREAMING_FINAL_ANSWER_PATTERN.search(item["text"])
+        ):
+            return True
+    return False
+
+
+async def _streaming_json_read(
+    process: asyncio.subprocess.Process,
+    prompt: str,
+    timeout: int,
+    node_name: str,
+) -> tuple[bytes, bytes]:
+    """Read goose stream-json output and terminate on a real assistant answer.
+
+    The early-termination contract is preserved without the text-mode false
+    positive: only an assistant ``type="text"`` event containing the closing
+    final_answer tag triggers termination. Tool-output tags are ignored.
+    """
+    stdin = process.stdin
+    stdout = process.stdout
+    stderr = process.stderr
+    if stdin is None or stdout is None or stderr is None:
+        raise RuntimeError(f"[{node_name}] subprocess streams not initialized")
+    try:
+        stdin.write(prompt.encode("utf-8"))
+        await stdin.drain()
+    except (BrokenPipeError, ConnectionResetError, OSError) as exc:
+        logger.warning(f"[{node_name}] Failed to write prompt to stdin: {exc}")
+        raise
+    finally:
+        with contextlib.suppress(OSError, RuntimeError):
+            stdin.close()
+
+    final_answer_detected = asyncio.Event()
+    stdout_lines: list[str] = []
+    stderr_lines: list[str] = []
+
+    async def _read_stdout() -> None:
+        while True:
+            line = await stdout.readline()
+            if not line:
+                break
+            decoded = _sanitize_output(line.decode("utf-8", errors="replace"))
+            stdout_lines.append(decoded)
+            if _stream_json_event_has_final_answer(decoded):
+                final_answer_detected.set()
+                try:
+                    trailing = await asyncio.wait_for(
+                        _drain_remaining(stdout), timeout=_MAX_EARLY_DRAIN_SECONDS
+                    )
+                    stdout_lines.extend(trailing)
+                except TimeoutError:
+                    logger.warning(
+                        "Trailing stream-json drain did not finish within %ss; "
+                        "the captured output may miss its final event.",
+                        _MAX_EARLY_DRAIN_SECONDS,
+                    )
+                return
+
+    async def _read_stderr() -> None:
+        while True:
+            line = await stderr.readline()
+            if not line:
+                break
+            stderr_lines.append(line.decode("utf-8", errors="replace"))
+
+    stdout_task = asyncio.create_task(_read_stdout())
+    stderr_task = asyncio.create_task(_read_stderr())
+    process_done = asyncio.create_task(process.wait())
+    _done, _pending = await asyncio.wait(
+        [process_done, asyncio.create_task(final_answer_detected.wait())],
+        return_when=asyncio.FIRST_COMPLETED,
+    )
+
+    if final_answer_detected.is_set():
+        try:
+            await asyncio.wait_for(process.wait(), timeout=2.0)
+        except TimeoutError:
+            _terminate_process_group(process, signal.SIGTERM)
+            try:
+                await asyncio.wait_for(process.wait(), timeout=3.0)
+            except TimeoutError:
+                _terminate_process_group(process, signal.SIGKILL)
+                with contextlib.suppress(OSError, RuntimeError):
+                    await process.wait()
+        logger.debug(f"[{node_name}] Early-terminated on assistant final_answer")
+    else:
+        await asyncio.gather(stdout_task, stderr_task)
+
+    for task in (stdout_task, stderr_task):
+        task.cancel()
+    with contextlib.suppress(OSError, RuntimeError):
+        await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
+
     stdout_bytes = "".join(stdout_lines).encode("utf-8", errors="replace")
     stderr_bytes = "".join(stderr_lines).encode("utf-8", errors="replace")
     return stdout_bytes, stderr_bytes

@@ -177,25 +177,27 @@ def _scrub_secrets_impl(text: str) -> str:
     result = text
     patterns_processed = 0
     for pattern_str in SECRET_PATTERNS:
+        old_result = result
         try:
-            old_result = result
-            try:
-                compiled = re2.compile(pattern_str)
-                result = compiled.sub("[REDACTED]", result)
-            except Exception as re2_err:
-                # v14.1: actually fail closed. Returning `old_result` made this
-                # comment a lie: an RE2 fault silently returned unredacted text.
-                # A failed security transform must not masquerade as a
-                # successful one.
-                raise RuntimeError(
-                    f"Secret scrubbing failed on pattern {pattern_str[:50]}: {re2_err}"
-                ) from re2_err
-            if old_result != result:
-                patterns_processed += 1
-        except re.error:
-            # Skip invalid patterns
+            compiled = re2.compile(pattern_str)
+        except re2.error:
+            # Skip invalid patterns; a bad pattern is configuration data, not
+            # a reason to discard otherwise-clean text.
             logger.warning(f"[SECURITY] Invalid secret pattern skipped: {pattern_str[:50]}")
             continue
+
+        try:
+            result = compiled.sub("[REDACTED]", result)
+        except (OSError, TypeError, ValueError) as re2_err:
+            # v14.1: actually fail closed. Returning `old_result` made this
+            # comment a lie: an RE2 fault silently returned unredacted text.
+            # A failed security transform must not masquerade as a
+            # successful one.
+            raise RuntimeError(
+                f"Secret scrubbing failed on pattern {pattern_str[:50]}: {re2_err}"
+            ) from re2_err
+        if old_result != result:
+            patterns_processed += 1
 
     # Log if we processed any patterns for debugging
     if patterns_processed > 0:

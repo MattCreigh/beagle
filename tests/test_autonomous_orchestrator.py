@@ -5,9 +5,11 @@ and cost tracking integration.
 """
 
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -39,7 +41,7 @@ from beagle.core.state import BeagleState
 class TestAgentPingMessage:
     """Test agent ping message handling."""
 
-    def test_ping_message_to_dict(self):
+    def test_ping_message_to_dict(self) -> None:
         """Test serialization to dict."""
         msg = AgentPingMessage(
             agent_id="test-agent-1",
@@ -52,7 +54,7 @@ class TestAgentPingMessage:
         assert data["parent_workflow_id"] == "wf-123"
         assert data["status"] == "completed"
 
-    def test_ping_message_from_dict(self):
+    def test_ping_message_from_dict(self) -> None:
         """Test deserialization from dict."""
         data = {
             "agent_id": "agent-2",
@@ -69,7 +71,7 @@ class TestAgentPingMessage:
 class TestGooseExecutionError:
     """Test custom execution error."""
 
-    def test_error_creation(self):
+    def test_error_creation(self) -> None:
         """Test creating execution error."""
         error = GooseExecutionError("Node failed: timeout")
         assert "Node failed" in str(error) or "timeout" in str(error)
@@ -78,12 +80,12 @@ class TestGooseExecutionError:
 class TestCompressedKVPool:
     """Test compressed key-value pool for state sharing."""
 
-    def test_pool_creation(self):
+    def test_pool_creation(self) -> None:
         """Test creating a KV pool."""
         pool = CompressedKVPool()
         assert pool._pool == {}
 
-    def test_pool_put_and_get(self):
+    def test_pool_put_and_get(self) -> None:
         """Test storing and retrieving from pool."""
         pool = CompressedKVPool()
         cache_id = "wf-node1"
@@ -94,12 +96,12 @@ class TestCompressedKVPool:
 
         assert retrieved == data
 
-    def test_pool_get_unknown(self):
+    def test_pool_get_unknown(self) -> None:
         """Test retrieving unknown key returns None."""
         pool = CompressedKVPool()
         assert pool.get("nonexistent") is None
 
-    def test_kv_pool_singleton(self):
+    def test_kv_pool_singleton(self) -> None:
         """Test get_kv_pool returns singleton."""
         pool1 = get_kv_pool()
         pool2 = get_kv_pool()
@@ -109,7 +111,7 @@ class TestCompressedKVPool:
 class TestDAGOrchestrator:
     """Test DAG orchestrator functionality."""
 
-    def _make_orchestrator(self, **kwargs):
+    def _make_orchestrator(self, **kwargs: Any) -> DAGOrchestrator:
         """Create a DAGOrchestrator with mocked dependencies."""
         from unittest.mock import MagicMock, patch
 
@@ -135,12 +137,12 @@ class TestDAGOrchestrator:
         ):
             return DAGOrchestrator(**kwargs)
 
-    def test_orchestrator_creation(self):
+    def test_orchestrator_creation(self) -> None:
         """Test creating an orchestrator."""
         orchestrator = self._make_orchestrator(workflow_id="test-wf-001")
         assert orchestrator.workflow_id == "test-wf-001"
 
-    def test_orchestrator_with_budget(self):
+    def test_orchestrator_with_budget(self) -> None:
         """Test orchestrator with budget."""
         orchestrator = self._make_orchestrator(budget_usd=10.0, workflow_id="budget-test")
         assert orchestrator.budget_usd == 10.0
@@ -157,7 +159,7 @@ class TestDAGNode:
     # constructor is part of the public contract; if it changes, these must
     # fail loudly so the change is a deliberate decision.
 
-    def test_node_creation(self):
+    def test_node_creation(self) -> None:
         """Test creating a node."""
         node = BeagleDAGNode(
             name="test_node",
@@ -168,7 +170,7 @@ class TestDAGNode:
         assert node.name == "test_node"
         assert node.skill_name == "test-skill"
 
-    def test_node_has_execute_method(self):
+    def test_node_has_execute_method(self) -> None:
         """Test BeagleDAGNode has async execute method."""
         node = BeagleDAGNode(
             name="exec_node",
@@ -184,7 +186,7 @@ class TestAgentCallCounter:
     """Test agent call counting (async functions)."""
 
     @pytest.mark.asyncio
-    async def test_call_counter_functions_exist(self):
+    async def test_call_counter_functions_exist(self) -> None:
         """Test that call counter functions are async."""
         import inspect
 
@@ -201,19 +203,19 @@ class TestAgentCallCounter:
 class TestPathHelpers:
     """Test path helper functions."""
 
-    def test_get_workspace_root(self):
+    def test_get_workspace_root(self) -> None:
         """Test workspace root detection."""
         root = get_workspace_root()
         assert root is not None
         assert isinstance(root, Path)
 
-    def test_get_recipes_dir(self):
+    def test_get_recipes_dir(self) -> None:
         """Test recipes directory."""
         recipes_dir = get_recipes_dir()
         assert recipes_dir is not None
         assert "recipes" in str(recipes_dir)
 
-    def test_get_output_dir(self):
+    def test_get_output_dir(self) -> None:
         """Test output directory."""
         output_dir = get_output_dir()
         assert output_dir is not None
@@ -223,23 +225,15 @@ class TestPathHelpers:
 class TestStateImport:
     """Test state module imports."""
 
-    def test_beagle_state_is_typeddict(self):
-        """Test BeagleState is a TypedDict."""
+    def test_beagle_state_is_pydantic_model(self) -> None:
+        """Test BeagleState construction and typed access."""
+        state = BeagleState(query="Test query")
+        assert state.query == "Test query"
 
-        # BeagleState is a TypedDict subclass
-        assert BeagleState is not None
-
-        # Create instance as dict
-        state: BeagleState = {"query": "Test query"}
-        assert state["query"] == "Test query"
-
-    def test_state_with_workflow_id(self):
+    def test_state_with_workflow_id(self) -> None:
         """Test state with workflow ID."""
-        state: BeagleState = {
-            "query": "Test",
-            "workflow_id": "wf-test",
-        }
-        assert state["workflow_id"] == "wf-test"
+        state = BeagleState(query="Test", workflow_id="wf-test")
+        assert state.workflow_id == "wf-test"
 
 
 if __name__ == "__main__":
@@ -264,7 +258,7 @@ def _autodream_stub() -> MagicMock:
 
 
 @pytest.mark.asyncio
-async def test_agent_call_counters():
+async def test_agent_call_counters() -> None:
     wf_id = "test_wf_id"
     await reset_agent_call_counter(wf_id)
     assert await get_agent_call_count(wf_id) == 0
@@ -277,10 +271,14 @@ async def test_agent_call_counters():
 
 @pytest.mark.asyncio
 @patch("beagle.core.autonomous_orchestrator.validate_query_async")
-async def test_orchestrator_run_trivial_query(mock_validate):
+async def test_orchestrator_run_trivial_query(mock_validate: AsyncMock) -> None:
     mock_validate.return_value = (True, "")
     orch = DAGOrchestrator(budget_usd=10.0, workflow_id="wf1")
-    node = DAGNode(name="test_node", skill_name="test_skill", state_mutator=lambda s, r: None)
+    node = DAGNode(
+        name="test_node",
+        skill_name="test_skill",
+        state_mutator=lambda _s, _r: None,
+    )
     orch.add_node(node, is_start=True)
 
     state = await orch.run("ping")
@@ -301,13 +299,23 @@ async def test_orchestrator_run_trivial_query(mock_validate):
     "beagle.core.autonomous_orchestrator.BeagleDAGNode.execute",
     new_callable=AsyncMock,
 )
-async def test_orchestrator_run_full_workflow(mock_execute, mock_validate):
+async def test_orchestrator_run_full_workflow(
+    mock_execute: AsyncMock, mock_validate: AsyncMock
+) -> None:
     mock_validate.return_value = (True, "")
     mock_execute.return_value = True
     orch = DAGOrchestrator(budget_usd=10.0, workflow_id="wf2")
 
-    node1 = DAGNode(name="node1", skill_name="skill1", state_mutator=lambda s, r: None)
-    node2 = DAGNode(name="node2", skill_name="skill2", state_mutator=lambda s, r: None)
+    node1 = DAGNode(
+        name="node1",
+        skill_name="skill1",
+        state_mutator=lambda _s, _r: None,
+    )
+    node2 = DAGNode(
+        name="node2",
+        skill_name="skill2",
+        state_mutator=lambda _s, _r: None,
+    )
 
     orch.add_node(node1, is_start=True)
     orch.add_node(node2)
@@ -322,29 +330,49 @@ async def test_orchestrator_run_full_workflow(mock_execute, mock_validate):
 
 @pytest.mark.asyncio
 @patch("asyncio.create_subprocess_exec")
-async def test_beagle_dag_node_execute(mock_exec):
+async def test_beagle_dag_node_execute(mock_exec: MagicMock) -> None:
     process_mock = AsyncMock()
 
     class MockStream:
-        def __init__(self, data):
+        def __init__(self, data: list[bytes]) -> None:
             self.data = data
             self.index = 0
 
-        async def readline(self):
+        async def readline(self) -> bytes:
             if self.index < len(self.data):
                 val = self.data[self.index]
                 self.index += 1
                 return val
             return b""
 
-    process_mock.stdout = MockStream([b"<final_answer>result</final_answer>\n"])
+    assistant_event = {
+        "type": "message",
+        "message": {
+            "role": "assistant",
+            "content": [{"type": "text", "text": "result"}],
+        },
+    }
+    complete_event = {"type": "complete", "total_tokens": 1}
+    process_mock.stdout = MockStream(
+        [
+            (json.dumps(assistant_event) + "\n").encode("utf-8"),
+            (json.dumps(complete_event) + "\n").encode("utf-8"),
+        ]
+    )
     process_mock.stderr = MockStream([])
-    process_mock.stdin = AsyncMock()
+    process_mock.stdin = MagicMock()
+    process_mock.stdin.write = MagicMock()
+    process_mock.stdin.drain = AsyncMock()
     process_mock.returncode = 0
     process_mock.wait.return_value = 0
     mock_exec.return_value = process_mock
 
-    node = DAGNode(name="n1", skill_name="s1", state_mutator=lambda s, r: None, output_key="out1")
+    node = DAGNode(
+        name="n1",
+        skill_name="s1",
+        state_mutator=lambda _s, _r: None,
+        output_key="out1",
+    )
     beagle_node = BeagleDAGNode.from_node(node)
 
     state = AgentState(workflow_id="wf1", query="query")
@@ -374,21 +402,28 @@ async def test_beagle_dag_node_execute(mock_exec):
     "beagle.core.autonomous_orchestrator.BeagleDAGNode.execute",
     new_callable=AsyncMock,
 )
-async def test_orchestrator_budget_exceeded(mock_execute, mock_validate):
+async def test_orchestrator_budget_exceeded(
+    mock_execute: AsyncMock, mock_validate: AsyncMock
+) -> None:
     mock_validate.return_value = (True, "")
     mock_execute.return_value = True
     orch = DAGOrchestrator(budget_usd=0.000001, workflow_id="wf3")
-    orch.cost_tracker.check_budget = MagicMock(return_value=False)
-
-    node = DAGNode(name="node1", skill_name="skill1", state_mutator=lambda s, r: None)
+    node = DAGNode(
+        name="node1",
+        skill_name="skill1",
+        state_mutator=lambda _s, _r: None,
+    )
     orch.add_node(node, is_start=True)
 
     from unittest.mock import PropertyMock
 
-    with patch(
-        "beagle.cost_tracker.ContextAwareCostTracker.total_cost_usd",
-        new_callable=PropertyMock,
-        return_value=100.0,
+    with (
+        patch.object(orch.cost_tracker, "check_budget", return_value=False),
+        patch(
+            "beagle.cost_tracker.ContextAwareCostTracker.total_cost_usd",
+            new_callable=PropertyMock,
+            return_value=100.0,
+        ),
     ):
         state = await orch.run("complex query")
 

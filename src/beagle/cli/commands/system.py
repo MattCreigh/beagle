@@ -193,7 +193,6 @@ def doctor(
       - The package ``__version__`` (from the SSOT)
       - Python version
       - Critical third-party packages and their versions
-      - Feature-flag state from ``constants.FEATURE_FLAGS``
       - Whether the ``google-re2`` secret-scrubber dependency is present
         (mandatory; the system fails closed without it)
     """
@@ -246,7 +245,6 @@ def doctor(
         if importlib.util.find_spec("re2") is not None
         else "MISSING — secret scrubbing will fail closed"
     )
-    info["feature_flags"] = dict(_c.FEATURE_FLAGS)
     info["supported_workflows"] = list(_c.SUPPORTED_WORKFLOWS)
     info["default_workflow"] = _c.WORKFLOW_DEFAULT
 
@@ -280,7 +278,6 @@ def doctor(
             console.print("  [green]✓[/green] google-re2: installed")
         else:
             console.print(f"  [red]✗[/red] google-re2: {re2_status}")
-        console.print(f"\n[bold]Feature flags:[/bold] {info['feature_flags']}")
         console.print(
             "\n[bold]Supported workflows:[/bold] "
             f"{', '.join(str(w) for w in info['supported_workflows'])}"

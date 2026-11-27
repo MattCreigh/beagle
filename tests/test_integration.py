@@ -3,7 +3,11 @@
 Tests full workflow execution with mock Goose CLI.
 """
 
-from unittest.mock import MagicMock, patch
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -18,16 +22,14 @@ from beagle.cost_tracker import reset_cost_tracker
 
 
 @pytest.fixture
-def mock_subprocess():
+def mock_subprocess() -> Any:
     """Mock asyncio subprocess for testing.
 
     Creates a NEW mock process for each subprocess call to avoid state pollution
     between multiple calls (e.g., HARD tasks call reflection + GRPO execution).
     """
 
-    def create_new_mock():
-        from unittest.mock import AsyncMock
-
+    def create_new_mock() -> AsyncMock:
         mock_process = AsyncMock()
         mock_process.returncode = 0
         mock_process.pid = 12345
@@ -35,13 +37,28 @@ def mock_subprocess():
         # Track calls for this specific mock instance
         call_count = [0]
 
-        async def mock_readline_stdout():
+        async def mock_readline_stdout() -> bytes:
             call_count[0] += 1
             if call_count[0] == 1:
-                return b"<final_answer>Mock execution result</final_answer>\n"
+                assistant_event = {
+                    "type": "message",
+                    "message": {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "<final_answer>Mock execution result</final_answer>",
+                            }
+                        ],
+                    },
+                }
+                return (json.dumps(assistant_event) + "\n").encode("utf-8")
+            if call_count[0] == 2:
+                complete_event = {"type": "complete", "total_tokens": 1}
+                return (json.dumps(complete_event) + "\n").encode("utf-8")
             return b""
 
-        async def mock_readline_stderr():
+        async def mock_readline_stderr() -> bytes:
             return b""
 
         # Create AsyncMock objects for stdout/stderr with proper readline
@@ -55,8 +72,8 @@ def mock_subprocess():
 
         # Mock stdin
         mock_stdin = AsyncMock()
-        mock_stdin.write = AsyncMock()
-        mock_stdin.close = AsyncMock()
+        mock_stdin.write = MagicMock()
+        mock_stdin.close = MagicMock()
         mock_stdin.drain = AsyncMock()
         mock_stdin.wait_closed = AsyncMock()
         mock_process.stdin = mock_stdin
@@ -65,7 +82,7 @@ def mock_subprocess():
 
         return mock_process
 
-    async def create_mock(*args, **kwargs):
+    async def create_mock(*args: Any, **kwargs: Any) -> AsyncMock:
         # Return a NEW mock process for each subprocess call
         return create_new_mock()
 
@@ -73,7 +90,7 @@ def mock_subprocess():
 
 
 @pytest.fixture
-def temp_workspace(tmp_path):
+def temp_workspace(tmp_path: Path) -> Path:
     """Create a temporary workspace with test files."""
     # Create directories
     (tmp_path / "recipes").mkdir()
@@ -104,7 +121,12 @@ class TestFullWorkflowExecution:
         "beagle.core.autonomous_orchestrator.validate_query_async",
         return_value=(True, ""),
     )
-    async def test_simple_workflow_success(self, _mock_validate, mock_subprocess, temp_workspace):
+    async def test_simple_workflow_success(
+        self,
+        _mock_validate: AsyncMock,
+        mock_subprocess: Any,
+        temp_workspace: Path,
+    ) -> None:
         """Test successful execution of a simple workflow."""
         with (
             patch(
@@ -167,8 +189,11 @@ class TestFullWorkflowExecution:
         return_value=(True, ""),
     )
     async def test_budget_exceeded_stops_execution(
-        self, _mock_validate, mock_subprocess, temp_workspace
-    ):
+        self,
+        _mock_validate: AsyncMock,
+        mock_subprocess: Any,
+        temp_workspace: Path,
+    ) -> None:
         """Test that budget exceeded stops workflow."""
         with (
             patch(
@@ -218,7 +243,7 @@ class TestFullWorkflowExecution:
 class TestCheckpointIntegration:
     """Integration tests for checkpoint save/load."""
 
-    def test_checkpoint_roundtrip(self, tmp_path):
+    def test_checkpoint_roundtrip(self, tmp_path: Path) -> None:
         """Test saving and loading checkpoint."""
         manager = CheckpointManager(checkpoint_dir=tmp_path)
 
@@ -247,17 +272,14 @@ class TestCheckpointIntegration:
         assert loaded.completed_nodes == ["Phase1", "Phase2"]
         assert loaded.state_data["research_plan"] == "Test plan"
 
-    def test_checkpoint_cleanup(self, tmp_path):
+    def test_checkpoint_cleanup(self, tmp_path: Path) -> None:
         """Test checkpoint cleanup."""
-        import time
-
         manager = CheckpointManager(checkpoint_dir=tmp_path)
-
-        # Create old checkpoint (fake old timestamp)
+        old_timestamp = (datetime.now(UTC) - timedelta(days=8)).timestamp()
         checkpoint = Checkpoint(
             workflow_id="old-123",
             query="Old query",
-            timestamp=time.time() - (8 * 24 * 60 * 60),  # 8 days ago
+            timestamp=old_timestamp,  # 8 days ago
         )
         checkpoint.save(tmp_path / "old-123.json")
 
@@ -280,7 +302,7 @@ class TestQueryValidation:
     """Integration tests for security validation."""
 
     @pytest.mark.asyncio
-    async def test_invalid_query_rejected(self):
+    async def test_invalid_query_rejected(self) -> None:
         """Test that invalid queries are rejected."""
         dag = DAGOrchestrator()
 
@@ -303,7 +325,12 @@ class TestQueryValidation:
         "beagle.core.autonomous_orchestrator.validate_query_async",
         return_value=(True, ""),
     )
-    async def test_valid_query_accepted(self, _mock_validate, mock_subprocess, temp_workspace):
+    async def test_valid_query_accepted(
+        self,
+        _mock_validate: AsyncMock,
+        mock_subprocess: Any,
+        temp_workspace: Path,
+    ) -> None:
         """Test that valid queries are accepted."""
         with (
             patch(
@@ -351,7 +378,7 @@ class TestCostTrackerIntegration:
     """Integration tests for cost tracking."""
 
     @pytest.mark.asyncio
-    async def test_cost_tracker_accumulation(self):
+    async def test_cost_tracker_accumulation(self) -> None:
         """Test that costs accumulate correctly."""
         tracker = reset_cost_tracker(budget_usd=10.0)
 
@@ -379,7 +406,7 @@ class TestCostTrackerIntegration:
         assert not summary["budget_exceeded"]
 
     @pytest.mark.asyncio
-    async def test_budget_warning(self):
+    async def test_budget_warning(self) -> None:
         """Test budget warning at threshold."""
         tracker = reset_cost_tracker(budget_usd=0.001)
 
@@ -399,7 +426,7 @@ class TestCostTrackerIntegration:
 class TestWorkflowLoaderIntegration:
     """Integration tests for workflow loading."""
 
-    def test_load_and_validate_workflow(self):
+    def test_load_and_validate_workflow(self) -> None:
         """Test loading and validating a workflow."""
         yaml_content = """
 name: integration-test
@@ -435,8 +462,11 @@ class TestHardTaskExecution:
         return_value=(True, ""),
     )
     async def test_hard_task_multiple_subprocess_calls(
-        self, _mock_validate, mock_subprocess, temp_workspace
-    ):
+        self,
+        _mock_validate: AsyncMock,
+        mock_subprocess: Any,
+        temp_workspace: Path,
+    ) -> None:
         """Test that HARD tasks execute both reflection and GRPO phases correctly.
 
         This test verifies the fix for state pollution where shared mock state
@@ -444,7 +474,7 @@ class TestHardTaskExecution:
         """
         subprocess_call_count = [0]
 
-        def create_counting_mock():
+        def create_counting_mock() -> MagicMock:
             """Factory that counts calls and creates isolated mocks."""
             subprocess_call_count[0] += 1
             call_num = subprocess_call_count[0]
@@ -454,12 +484,12 @@ class TestHardTaskExecution:
 
             mock_stdin = MagicMock()
 
-            async def mock_drain():
+            async def mock_drain() -> None:
                 pass
 
             mock_stdin.drain = mock_drain
 
-            async def mock_wait_closed():
+            async def mock_wait_closed() -> None:
                 pass
 
             mock_stdin.wait_closed = mock_wait_closed
@@ -467,15 +497,31 @@ class TestHardTaskExecution:
 
             call_count = [0]
 
-            async def mock_readline_stdout():
+            async def mock_readline_stdout() -> bytes:
                 call_count[0] += 1
                 if call_count[0] == 1:
-                    return (
-                        f"<final_answer>Result from subprocess {call_num}</final_answer>\n".encode()
-                    )
+                    assistant_event = {
+                        "type": "message",
+                        "message": {
+                            "role": "assistant",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": (
+                                        f"<final_answer>Result from subprocess "
+                                        f"{call_num}</final_answer>"
+                                    ),
+                                }
+                            ],
+                        },
+                    }
+                    return (json.dumps(assistant_event) + "\n").encode("utf-8")
+                if call_count[0] == 2:
+                    complete_event = {"type": "complete", "total_tokens": 1}
+                    return (json.dumps(complete_event) + "\n").encode("utf-8")
                 return b""
 
-            async def mock_readline_stderr():
+            async def mock_readline_stderr() -> bytes:
                 return b""
 
             mock_stdout = MagicMock()
@@ -485,14 +531,14 @@ class TestHardTaskExecution:
             mock_process.stdout = mock_stdout
             mock_process.stderr = mock_stderr
 
-            async def mock_wait():
+            async def mock_wait() -> None:
                 pass
 
             mock_process.wait = mock_wait
 
             return mock_process
 
-        async def create_mock(*args, **kwargs):
+        async def create_mock(*args: Any, **kwargs: Any) -> MagicMock:
             return create_counting_mock()
 
         with (

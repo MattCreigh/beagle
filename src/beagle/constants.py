@@ -183,17 +183,6 @@ DEFAULT_INFO_LOGGERS: tuple[str, ...] = (
     "Beagle.rag",
 )
 
-# ─── Feature flags ─────────────────────────────────────────────────────────
-# Centralised so the CLI ``beagle doctor`` command can surface them.
-FEATURE_FLAGS: dict[str, bool] = {
-    "telemetry_enabled": True,
-    "adaptive_turboquant": True,
-    "multi_tenant_rate_limit": False,  # gated by env var
-    "openclaw_provider": True,
-    "ensemble_panel": True,
-}
-
-
 def is_workflow_supported(name: str) -> bool:
     """Return True if ``name`` is a first-class Beagle workflow.
 
@@ -225,7 +214,6 @@ __all__ = [
     "DEFAULT_INFO_LOGGERS",
     "DEFAULT_SUBPROCESS_TIMEOUT_S",
     "DEFAULT_VALIDATION_TIMEOUT_S",
-    "FEATURE_FLAGS",
     "FILE_EMITTER_MAX_BYTES",
     "GOOSE_READY_TIMEOUT_S",
     "GUARDIAN_APPROVAL_CACHE_TTL_S",

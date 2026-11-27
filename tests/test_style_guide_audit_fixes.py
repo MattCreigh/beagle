@@ -10,12 +10,15 @@ These tests pin down the regression that the audit fixed:
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 # ── B1: StyleGuideLoader.get_by_stem ────────────────────────────────────────
 
 
-def test_loader_get_by_stem_returns_loaded_guide():
+def test_loader_get_by_stem_returns_loaded_guide() -> None:
     """B1 regression: get_by_stem must look up by filename stem, not meta.name."""
     from beagle.style_guides.loader import StyleGuideLoader
 
@@ -26,7 +29,7 @@ def test_loader_get_by_stem_returns_loaded_guide():
     assert meta.get("name") == "Python Domain Engineering"
 
 
-def test_loader_get_by_stem_missing_returns_none():
+def test_loader_get_by_stem_missing_returns_none() -> None:
     """get_by_stem returns None for non-existent stems (no exception)."""
     from beagle.style_guides.loader import StyleGuideLoader
 
@@ -34,7 +37,7 @@ def test_loader_get_by_stem_missing_returns_none():
     assert loader.get_by_stem("definitely_not_a_real_guide") is None
 
 
-def test_loader_get_by_stem_works_for_all_canonical_guides():
+def test_loader_get_by_stem_works_for_all_canonical_guides() -> None:
     """Every canonical guide has a working get_by_stem lookup."""
     from beagle.style_guides.loader import StyleGuideLoader
 
@@ -65,7 +68,9 @@ def test_loader_get_by_stem_works_for_all_canonical_guides():
 # ── B2: version_resolver no hard-coded default ─────────────────────────────
 
 
-def test_version_resolver_raises_without_fallback_chain(tmp_path, monkeypatch):
+def test_version_resolver_raises_without_fallback_chain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """B2 regression: get_model_fallback_chain must raise if config has no chain."""
     from beagle.style_guides import version_resolver
 
@@ -77,7 +82,9 @@ def test_version_resolver_raises_without_fallback_chain(tmp_path, monkeypatch):
         version_resolver.get_model_fallback_chain()
 
 
-def test_version_resolver_returns_chain_from_config(tmp_path, monkeypatch):
+def test_version_resolver_returns_chain_from_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """When config.toml has [goose].fallback_chain, return it as-is."""
     from beagle.style_guides import version_resolver
 
@@ -88,7 +95,9 @@ def test_version_resolver_returns_chain_from_config(tmp_path, monkeypatch):
     assert chain == ["minimax-m3", "gemma4:31b"]
 
 
-def test_version_resolver_primary_is_chain_first(tmp_path, monkeypatch):
+def test_version_resolver_primary_is_chain_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """get_primary_model returns chain[0]."""
     from beagle.style_guides import version_resolver
 
@@ -101,7 +110,7 @@ def test_version_resolver_primary_is_chain_first(tmp_path, monkeypatch):
 # ── B4: config.allowlist enforcement ───────────────────────────────────────
 
 
-def test_allowlist_loads_from_config():
+def test_allowlist_loads_from_config() -> None:
     """The allowlist is loaded from config.toml [models.allowed]."""
     from beagle.config.allowlist import allowed_models, reload_allowlist
 
@@ -110,20 +119,20 @@ def test_allowlist_loads_from_config():
     assert "minimax-m3" in models
     assert "glm-5.2" in models
     assert "deepseek-v4-pro:0813-cloud" in models
-    assert "deepseek-v4-flash:0731-cloud" in models
+    assert "deepseek-v4.1-flash:1017-cloud" in models
     assert "kimi-k2.6" in models
     assert "gemma4:31b" in models
     assert "nemotron-3-ultra" in models
 
 
-def test_allowlist_validate_model_accepts_allowed():
+def test_allowlist_validate_model_accepts_allowed() -> None:
     """validate_model returns the model for an allowlisted string."""
     from beagle.config.allowlist import validate_model
 
     assert validate_model("minimax-m3") == "minimax-m3"
 
 
-def test_allowlist_validate_model_rejects_not_allowed():
+def test_allowlist_validate_model_rejects_not_allowed() -> None:
     """validate_model raises ModelNotAllowedError for a non-allowlisted model."""
     from beagle.config.allowlist import ModelNotAllowedError, validate_model
 
@@ -133,7 +142,7 @@ def test_allowlist_validate_model_rejects_not_allowed():
     assert "minimax-m3" in str(excinfo.value)
 
 
-def test_allowlist_validate_model_rejects_empty():
+def test_allowlist_validate_model_rejects_empty() -> None:
     """validate_model raises ValueError for an empty/non-string input."""
     from beagle.config.allowlist import validate_model
 
@@ -143,7 +152,7 @@ def test_allowlist_validate_model_rejects_empty():
         validate_model(None)  # type: ignore[arg-type]
 
 
-def test_model_resolver_validate_at_boundary(monkeypatch):
+def test_model_resolver_validate_at_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
     """model_resolver.resolve_model validates every returned string."""
     from beagle.config import model_resolver
 
@@ -156,7 +165,7 @@ def test_model_resolver_validate_at_boundary(monkeypatch):
         model_resolver.resolve_model()
 
 
-def test_model_resolver_returns_allowlisted_default(monkeypatch):
+def test_model_resolver_returns_allowlisted_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """With no env var, resolve_model returns a model in the allowlist."""
     from beagle.config import model_resolver
 
@@ -171,7 +180,7 @@ def test_model_resolver_returns_allowlisted_default(monkeypatch):
 # ── B10: Layered-Tom (E3) hydration pipeline ──────────────────────────────
 
 
-def test_render_with_placeholders_emits_hydrator_block():
+def test_render_with_placeholders_emits_hydrator_block() -> None:
     """render_with_placeholders emits a <hydrator> block with the declared queries."""
     from beagle.style_guides.render import GooseTopOfMindRenderer
 
@@ -184,7 +193,7 @@ def test_render_with_placeholders_emits_hydrator_block():
     assert xml.find("<hydrator>") < xml.find("</beagle_top_of_mind>")
 
 
-def test_render_with_placeholders_queries_match_toml():
+def test_render_with_placeholders_queries_match_toml() -> None:
     """The emitted queries match the [meta] declarations in the TOML guides."""
     from beagle.style_guides.render import GooseTopOfMindRenderer
 
@@ -202,7 +211,9 @@ def test_render_with_placeholders_queries_match_toml():
         assert q["guide"]
 
 
-def test_hydrator_resolves_placeholders_synchronously(monkeypatch):
+def test_hydrator_resolves_placeholders_synchronously(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """hydrate() resolves placeholders via the mock MCP servers."""
     from beagle.style_guides import tom_hydrator
     from beagle.style_guides.render import GooseTopOfMindRenderer
@@ -211,7 +222,7 @@ def test_hydrator_resolves_placeholders_synchronously(monkeypatch):
     # The hydrator's _resolve_one awaits the result of asyncio.to_thread,
     # so the mocks can be sync — asyncio.to_thread will run them in a
     # worker thread and return the result to the event loop.
-    def fake_rag(query, max_hops=1, top_k=3):
+    def fake_rag(query: str, max_hops: int = 1, top_k: int = 3) -> dict[str, Any]:
         return {
             "semantic_anchors": [
                 {"file_path": f"fake_{query}.py", "score": 0.95},
@@ -221,7 +232,7 @@ def test_hydrator_resolves_placeholders_synchronously(monkeypatch):
             ],
         }
 
-    def fake_chat(query, limit=10):
+    def fake_chat(query: str, limit: int = 10) -> list[dict[str, str]]:
         return [
             {"role": "user", "content": f"fake chat for {query[:30]}"},
             {"role": "assistant", "content": "fake response"},
@@ -280,11 +291,11 @@ def test_hydrator_resolves_placeholders_synchronously(monkeypatch):
     )
 
 
-def test_hydrator_per_result_cap_enforced(monkeypatch):
+def test_hydrator_per_result_cap_enforced(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 2 KB result is truncated to HYDRATOR_PER_RESULT_MAX_BYTES."""
     from beagle.style_guides import tom_hydrator
 
-    def huge_rag(query, max_hops=1, top_k=3):
+    def huge_rag(query: str, max_hops: int = 1, top_k: int = 3) -> dict[str, Any]:
         return {
             "semantic_anchors": [
                 {"file_path": "/x" * 5000, "score": 0.95},
@@ -312,14 +323,14 @@ def test_hydrator_per_result_cap_enforced(monkeypatch):
     assert out.count("<rag_result ") == 1
 
 
-def test_hydrator_handles_failed_query_gracefully(monkeypatch):
+def test_hydrator_handles_failed_query_gracefully(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failing MCP query produces an empty result, not an exception."""
     from beagle.style_guides import tom_hydrator
 
-    def broken_chat(query, limit=10):
+    def broken_chat(query: str, limit: int = 10) -> list[dict[str, str]]:
         raise RuntimeError("MCP server down")
 
-    def empty_rag(query, max_hops=1, top_k=3):
+    def empty_rag(query: str, max_hops: int = 1, top_k: int = 3) -> dict[str, Any]:
         return {"semantic_anchors": [], "structural_relations": []}
 
     # v13.21.3 (F4 fix): patch the real import path.

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import random
@@ -48,6 +49,7 @@ from beagle.utils.circuit_breaker import (
 )
 from beagle.utils.env_manager import _build_safe_env
 from beagle.utils.subprocess.output_handlers import (
+    _streaming_json_read,
     _terminate_process_group,
 )
 from beagle.utils.subprocess.pool_config import _get_provider_chain
@@ -305,6 +307,139 @@ def truncate_large_output(
     )
 
     return truncated
+
+
+_FINAL_ANSWER_WRAPPER_RE = re.compile(
+    r"^\s*<final_answer>\s*(.*?)\s*</final_answer>\s*$",
+    re.DOTALL,
+)
+
+
+def _extract_json_assistant_text(raw_stdout: str, node_name: str) -> str:
+    """Extract the final assistant text from goose's JSON output.
+
+    Goose's ``--output-format json`` schema contains the entire conversation,
+    including user prompts, tool requests, and tool responses. Only the last
+    assistant ``type="text"`` item is the node's answer. Matching XML tags
+    across the raw document would accept doctrine text or tool output as an
+    answer — the exact false-positive that made failed stages look complete.
+
+    Args:
+        raw_stdout: Complete stdout from a goose JSON invocation.
+        node_name: Node name for error reporting.
+
+    Returns:
+        The assistant's final text, with optional final_answer tags removed.
+
+    Raises:
+        RuntimeError: If stdout is not a completed JSON conversation or no
+            assistant text exists. Callers must treat this as a failed node.
+    """
+    try:
+        payload = json.loads(raw_stdout)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise RuntimeError(f"Goose output is not complete JSON: {exc}") from exc
+
+    if not isinstance(payload, dict):
+        raise RuntimeError("Goose JSON output must be an object")
+
+    metadata = payload.get("metadata")
+    status = metadata.get("status") if isinstance(metadata, dict) else None
+    if status is not None and status != "completed":
+        raise RuntimeError(f"Goose JSON output status is {status!r}, not completed")
+
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        raise RuntimeError("Goose JSON output has no messages list")
+
+    for message in reversed(messages):
+        if not isinstance(message, dict) or message.get("role") != "assistant":
+            continue
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        texts = [
+            item["text"].strip()
+            for item in content
+            if isinstance(item, dict)
+            and item.get("type") == "text"
+            and isinstance(item.get("text"), str)
+            and item["text"].strip()
+        ]
+        if not texts:
+            continue
+        answer = "\n".join(texts).strip()
+        wrapper = _FINAL_ANSWER_WRAPPER_RE.match(answer)
+        if wrapper:
+            answer = wrapper.group(1).strip()
+        if answer:
+            return answer
+
+    raise RuntimeError(f"[{node_name}] Goose JSON output has no assistant text")
+
+
+def _extract_stream_json_assistant_text(raw_stdout: str, node_name: str) -> str:
+    """Extract the final assistant text from goose stream-json output.
+
+    Stream-json emits assistant text incrementally. Chunks belonging to one
+    message share ``message.id`` and are concatenated; the latest message that
+    produced text is the answer. Tool requests and tool responses are
+    structurally excluded.
+    """
+    text_chunks_by_message: dict[str, list[str]] = {}
+    message_order: list[str] = []
+    saw_event = False
+    for line in raw_stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Goose stream-json line is invalid: {exc}") from exc
+        if not isinstance(event, dict):
+            raise RuntimeError("Goose stream-json event must be an object")
+        saw_event = True
+        if event.get("type") != "message":
+            continue
+        message = event.get("message")
+        if not isinstance(message, dict) or message.get("role") != "assistant":
+            continue
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        texts = [
+            item["text"]
+            for item in content
+            if isinstance(item, dict)
+            and item.get("type") == "text"
+            and isinstance(item.get("text"), str)
+            and item["text"]
+        ]
+        if not texts:
+            continue
+        message_key = str(message.get("id") or "assistant")
+        if message_key not in text_chunks_by_message:
+            text_chunks_by_message[message_key] = []
+            message_order.append(message_key)
+        text_chunks_by_message[message_key].append("\n".join(texts))
+
+    if not saw_event:
+        raise RuntimeError(f"[{node_name}] Goose stream-json output has no events")
+
+    answer = ""
+    for message_key in reversed(message_order):
+        chunks = text_chunks_by_message.get(message_key, [])
+        if chunks:
+            answer = "".join(chunks).strip()
+            break
+
+    if not answer:
+        raise RuntimeError(f"[{node_name}] Goose stream-json output has no assistant text")
+
+    wrapper = _FINAL_ANSWER_WRAPPER_RE.match(answer)
+    if wrapper:
+        answer = wrapper.group(1).strip()
+    return answer
 
 
 def _get_pool_config_workers() -> int:
@@ -998,6 +1133,8 @@ async def _execute_single_model(
     # Build the command — pass args directly via create_subprocess_exec to avoid
     # shell expansion issues (backticks in system directives were interpreted as
     # command substitution when using sh -c + $(cat file))
+    stream_cfg = get_config().streaming
+    output_format = "stream-json" if stream_cfg.enabled else "json"
     cmd = [
         goose_bin,
         "run",
@@ -1011,6 +1148,8 @@ async def _execute_single_model(
         cleaned_directive,
         "--with-builtin",
         "developer",
+        "--output-format",
+        output_format,
         "-q",
     ]
 
@@ -1045,14 +1184,20 @@ async def _execute_single_model(
     stderr_bytes = b""
 
     try:
-        # Use streaming reader with early termination when enabled
-        stream_cfg = get_config().streaming
-        if stream_cfg.enabled and stream_cfg.early_termination:
+        if stream_cfg.enabled:
+            # stream-json preserves early termination while structurally
+            # distinguishing assistant text from tool output.
             stdout_bytes, stderr_bytes = await asyncio.wait_for(
-                _streaming_read(process, prompt=prompt, timeout=timeout, node_name=node_name),
+                _streaming_json_read(
+                    process,
+                    prompt=prompt,
+                    timeout=timeout,
+                    node_name=node_name,
+                ),
                 timeout=timeout,
             )
         else:
+            # Non-streaming goose emits one complete JSON document at exit.
             stdout_bytes, stderr_bytes = await asyncio.wait_for(
                 process.communicate(input=prompt.encode("utf-8")),
                 timeout=timeout,
@@ -1101,14 +1246,15 @@ async def _execute_single_model(
     raw_stdout = stdout_bytes.decode("utf-8", errors="replace")
     raw_stderr = stderr_bytes.decode("utf-8", errors="replace")
 
-    # Even if return code is non-zero, check if we got valid <final_answer> output
-    # Goose sometimes exits with code 1 due to "not connected" errors but still produces output
-    # Also accept partial answers where model hit max tokens before closing tag
-    has_final_answer = "<final_answer>" in raw_stdout
-
-    if not has_final_answer:
-        # No valid output - this is a real failure
-        # Record failure for learned routing
+    # The JSON contract is the output oracle: a complete document plus a
+    # non-empty assistant text item. Tool output may legitimately contain
+    # ``<final_answer>`` strings, but it is never an assistant answer.
+    try:
+        if stream_cfg.enabled:
+            final_answer = _extract_stream_json_assistant_text(raw_stdout, node_name)
+        else:
+            final_answer = _extract_json_assistant_text(raw_stdout, node_name)
+    except RuntimeError as exc:
         with contextlib.suppress(Exception):
             from beagle.tracking.database import (
                 TrackingDatabase,
@@ -1121,14 +1267,14 @@ async def _execute_single_model(
                 node_type=node_name,
                 success=False,
                 latency_seconds=time.monotonic() - _start_time,
-                failure_reason="no_final_answer",
+                failure_reason="invalid_json_output",
             )
         if process.returncode != 0:
             raise RuntimeError(
-                f"Process exited with code {process.returncode}\nstderr: {raw_stderr[:500]}"
-            )
-        else:
-            raise RuntimeError(f"No <final_answer> found in output\nstdout: {raw_stdout[:200]}")
+                f"Process exited with code {process.returncode}; "
+                f"invalid JSON output: {exc}\nstderr: {raw_stderr[:500]}"
+            ) from exc
+        raise
 
     # Check for rate limiting - implement exponential backoff with jitter
     # This is SOTA pattern for handling 429 errors in LLM APIs
@@ -1183,41 +1329,6 @@ async def _execute_single_model(
     for line in raw_stderr.splitlines():
         if line.strip():
             logger.error(f"[{node_name} - Goose stderr] {line.strip()}")
-
-    # Extract <final_answer> block from stdout
-    # Take the LAST match to avoid session header false positives
-    # Filter out matches that are mostly tool code
-    all_matches = re.findall(r"<final_answer>(.*?)</final_answer>", raw_stdout, re.DOTALL)
-    if not all_matches and "<final_answer>" in raw_stdout:
-        # Model hit max tokens — closing tag missing. Extract everything after last opening tag.
-        partial = raw_stdout.rsplit("<final_answer>", 1)[1]
-        # Strip trailing code fences if the model wrapped in ```xml
-        partial = re.sub(r"\s*```\s*$", "", partial)
-        all_matches = [partial]
-
-    # FIX: Strip code fences from all matches (models often wrap in ```json or ```xml)
-    cleaned_matches = []
-    for match in all_matches:
-        # Remove leading ```json or ```xml
-        match = re.sub(r"^\s*```(?:json|xml|yaml)\s*\n?", "", match)
-        # Remove trailing ```
-        match = re.sub(r"\s*```\s*$", "", match)
-        cleaned_matches.append(match)
-
-    if cleaned_matches:
-        # Filter out matches that are mostly tool code (contain backticks or tool_code)
-        text_matches = [
-            m
-            for m in cleaned_matches
-            if len(m.strip()) > 10 and not (m.count("```") > 2 or "tool_code" in m)
-        ]
-        # Fall back to last match if all are tool code
-        final_answer = (text_matches[-1] if text_matches else cleaned_matches[-1]).rstrip()
-    elif raw_stdout:
-        lines = raw_stdout.rstrip().splitlines()
-        final_answer = lines[-1].rstrip() if lines else raw_stdout.rstrip()
-    else:
-        final_answer = ""
 
     # H-MEM v13: Apply KV Cache Efficiency - truncate large outputs
     final_answer = truncate_large_output(final_answer)

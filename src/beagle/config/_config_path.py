@@ -25,7 +25,7 @@ stays green at every migration step.
 The canonical layout under the config root:
 
   beagle_core_config/       foundational behaviour/setup (config.toml,
-                            defaults, feature_flags, context_management,
+                            defaults, context_management,
                             paths, hardware, security, observability,
                             lifecycle, auth/)
   coding_agent_config/      goose<->openclaw wiring (goose, openclaw,

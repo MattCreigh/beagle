@@ -23,7 +23,7 @@ import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar, TypeVar
+from typing import Annotated, Any, ClassVar, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -115,19 +115,28 @@ class BeagleState(BaseModel):
     hydration_documentation: str = Field(default="")
     hydration_tokens: int = Field(default=0)
 
-    # ── List/dict fields with append reducers ─────────────────────────────
-    # Note: LangGraph's Annotated reducer pattern works with Pydantic fields.
-    # The reducer is declared at graph-construction time (add_node / add_edge).
-    # Here we just declare the types with defaults.
-    errors: list[str] = Field(default_factory=list)
-    fact_ledger: list[dict[str, Any]] = Field(default_factory=list)
-    completed_nodes: list[str] = Field(default_factory=list)
+    # ── List fields with LangGraph append reducers ──────────────────────────
+    # ``Annotated[..., operator.add]`` makes each node update append to the
+    # workflow-wide ledger instead of last-write-wins overwriting prior stages.
+    errors: Annotated[list[str], _append_reducer] = Field(default_factory=list)
+    fact_ledger: Annotated[list[dict[str, Any]], _append_reducer] = Field(
+        default_factory=list
+    )
+    completed_nodes: Annotated[list[str], _append_reducer] = Field(
+        default_factory=list
+    )
     metadata: dict[str, Any] = Field(default_factory=dict)
-    hydration_constraints: list[str] = Field(default_factory=list)
-    hydration_code_chunks: list[dict[str, Any]] = Field(default_factory=list)
+    hydration_constraints: Annotated[list[str], _append_reducer] = Field(
+        default_factory=list
+    )
+    hydration_code_chunks: Annotated[list[dict[str, Any]], _append_reducer] = Field(
+        default_factory=list
+    )
 
     # v13.7.0: Tool failure tracking for executor escalation & rehydration
-    tool_failure_history: list[dict[str, Any]] = Field(default_factory=list)
+    tool_failure_history: Annotated[list[dict[str, Any]], _append_reducer] = Field(
+        default_factory=list
+    )
 
     # ── Mapping protocol (dict-native graph-layer compatibility) ──────────
     # LangGraph(StateGraph(BeagleState)) hands nodes/routers/CVCP either a plain
