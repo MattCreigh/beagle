@@ -87,6 +87,16 @@ MAX_ITERATIONS = 25  # Maximum graph iterations before forced termination
 MAX_ERRORS = 3  # Maximum consecutive errors before forced termination
 
 
+def _resolve_workflow_name(workflow_name: str) -> str:
+    """Resolve a workflow name to its metaprompt stem.
+
+    ``str.rstrip`` is character-set removal, not suffix removal: it turned
+    ``verify`` into ``verif`` because ``y`` is in the ``.yaml`` character set.
+    ``removesuffix`` strips the optional file extension only.
+    """
+    return workflow_name.removesuffix(".yaml").replace("-", "_")
+
+
 def _get_operational(state: dict[str, Any]) -> OperationalMetadata:
     """Extract OperationalMetadata from state, defaulting to a fresh instance."""
     raw = state.get("operational", {})
@@ -743,7 +753,7 @@ async def _run_workflow_impl(
     # find_metaprompts_dir() — a wheel install has no workflow YAMLs in-package.
     metaprompts = find_metaprompts_dir().resolve()
 
-    resolved_name = workflow_name.rstrip(".yaml").replace("-", "_")
+    resolved_name = _resolve_workflow_name(workflow_name)
     wf_path = Path(workflow_name)
     if wf_path.is_file():
         # Already an absolute path to a file
