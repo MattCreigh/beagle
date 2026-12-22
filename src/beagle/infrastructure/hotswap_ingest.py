@@ -699,6 +699,13 @@ def swap_staged_to_live(
         if Path(l_lancedb).exists():
             _atomic_move_on_same_fs(Path(l_lancedb), backup_path / "lancedb", remove_src=False)
             logger.info("[HotSwap] Backed up live LanceDB")
+        for _side in ("rag_vectors_tq.bin", "rag_vectors_tq.meta.json"):
+            _live_side = Path(l_dir) / _side
+            if _live_side.is_file():
+                try:
+                    shutil.copy2(_live_side, backup_path / _side)
+                except OSError:
+                    pass
         if Path(l_kuzu).exists():
             _atomic_move_on_same_fs(Path(l_kuzu), backup_path / "kuzu_bak", remove_src=False)
             logger.info("[HotSwap] Backed up live Kùzu DB")
@@ -718,6 +725,18 @@ def swap_staged_to_live(
         if has_lance:
             _atomic_move_on_same_fs(Path(s_lancedb), Path(l_lancedb))
             swaps_done.append("lancedb")
+            # TurboQuant sidecar lives at the db root, not inside lancedb/ —
+            # promote it with the table or search keeps serving the old
+            # sidecar's ranking/vectors (2026-12-22: swap left the Nov-27
+            # 2-vector sidecar in place and rag_search returned no_results).
+            for _side in ("rag_vectors_tq.bin", "rag_vectors_tq.meta.json"):
+                _staged_side = Path(s_dir) / _side
+                if _staged_side.is_file():
+                    try:
+                        _atomic_move_on_same_fs(_staged_side, Path(l_dir) / _side)
+                        swaps_done.append(_side)
+                    except OSError:
+                        logger.warning("[HotSwap] Sidecar promotion failed for %s", _side)
         if has_kuzu:
             _atomic_move_on_same_fs(Path(s_kuzu), Path(l_kuzu))
             swaps_done.append("kuzu")
