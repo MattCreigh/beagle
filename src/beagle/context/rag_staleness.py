@@ -331,9 +331,33 @@ class RAGStalenessTracker:
                 logger.warning(f"[RAGStaleness] Failed to load record: {e}")
                 self._record = StalenessRecord()
 
+    def _adopt_newer_disk(self) -> None:
+        """Adopt a fresher on-disk record written by another process.
+
+        A long-lived process (RAG MCP server / extension daemon) caches the
+        record in memory. If another process completes a reingest meanwhile
+        (newer ``last_reingested_at`` on disk), this process's stale snapshot
+        must not clobber the fresh marker or keep reporting stale (2026-12-22:
+        an old MCP server overwrote mark_fresh with stale=true). The local
+        attempt timestamp is kept monotonic.
+        """
+        try:
+            if not self._file.exists():
+                return
+            disk = StalenessRecord.from_dict(
+                json.loads(self._file.read_text(encoding="utf-8"))
+            )
+        except (json.JSONDecodeError, OSError, TypeError, ValueError):
+            return
+        if disk.last_reingested_at > self._record.last_reingested_at:
+            local_attempt = self._record.last_attempt_at
+            self._record = disk
+            self._record.last_attempt_at = max(disk.last_attempt_at, local_attempt)
+
     def _save(self) -> None:
         """Persist staleness record to sidecar file."""
         try:
+            self._adopt_newer_disk()
             # Atomic write: the hydration gate reads this sidecar on every
             # tick; a partial write could flip the perceived staleness state.
             atomic_write_text(
@@ -362,6 +386,7 @@ class RAGStalenessTracker:
         in-flight guard and the attempt-based throttle — otherwise it
         would make every search trigger a reingest.
         """
+        self._adopt_newer_disk()
         if self._record.stale:
             return True
 
@@ -388,6 +413,7 @@ class RAGStalenessTracker:
     @property
     def last_reingested_age(self) -> float:
         """Seconds since last successful reingestion."""
+        self._adopt_newer_disk()
         if self._record.last_reingested_at == 0:
             return float("inf")
         return _seconds_since(self._record.last_reingested_at)
