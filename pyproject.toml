@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "beagle"
-version = "1.4.1"
+version = "1.4.2"
 description = "Domain-agnostic autonomous agentic workflow system: multi-agent orchestration, hybrid RAG, MCP integration"
 readme = "README.md"
 license = "MIT"
@@ -74,6 +74,7 @@ beagle = "beagle.cli.cli:main"
 [project.entry-points."beagle.runtimes"]
 goose_cli = "beagle.runtime.loader:_goose_cli_factory"
 http_agent = "beagle.runtime.http_agent:http_agent_factory"
+hermes_cli = "beagle.runtime.hermes_cli:hermes_cli_factory"
 
 # Transport plugins (e.g. the proprietary beagle-orpheus wheel) register here:
 #   [project.entry-points."beagle.transports"]

@@ -59,7 +59,9 @@ Domain: **universal**
 - **sanitization**: LINEAR_RE2_PRE_INGEST
 - **permissions**: secret files 0600 or 0400
 - **no_plaintext**: never persist unencrypted secrets
-- **loader**: load via secrets_loader.py — env vars first, then ~/.config/goose/secrets.yaml; open secret files with os.open() and explicit mode 0o600
+- **loader**: load via beagle.secrets_loader.load_secret — env vars, then the SOPS+age vault ~/.config/beagle/sopsSecrets.toml (ghostsecrets, decrypted in memory), then legacy ~/.config/goose/secrets.yaml; open secret files with os.open() and explicit mode 0o600
+- **agent_access**: an agent never holds a credential: request a lease from the Ghost Vault MCP broker (/run/ghost-vault-mcp/mcp.sock) and use run_command; never mount /run/ghost-vault into an agent container
+- **container_delivery**: containers get secrets from the Ghost Vault RAM channel (read-only /run/ghost-secrets/<KEY>, <NAME>_FILE env); deploy them via /run/ghost-vault/docker.sock and never interpolate ${SECRET} in compose
 - **log_scrubbing**: scrub secrets from logs via _SECRET_PATTERNS (20+ char minimum); use Path.name, not the full path, for binaries in log messages
 
 ### crypto

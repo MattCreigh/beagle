@@ -394,7 +394,11 @@ class GooseTopOfMindRenderer:
     # hard floor and is never dropped to meet this; exceeding it only
     # logs a warning (the guide TOMLs have grown their load-bearing tier
     # past the budget and need pruning, not the renderer clipping them).
-    SESSION_TIER_SOFT_CAP_BYTES: ClassVar[int] = 10_000
+    # Deliberate raise (P0-6, 2026-12-22): the Hermes main-role protocol
+    # (HERMES_PROTOCOL, ~1.5 KB) is part of the load-bearing tier, so the
+    # current tiered artefact is ~12.6 KB; 14 KB keeps a visible margin
+    # until the guide TOMLs are pruned.
+    SESSION_TIER_SOFT_CAP_BYTES: ClassVar[int] = 14_000
 
     def _always_bytes_cap(self, guides: list[dict]) -> int:
         """The doctrine's declared always-on budget (informational).

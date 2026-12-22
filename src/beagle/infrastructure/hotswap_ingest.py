@@ -38,7 +38,7 @@ from typing import Any
 # monkeypatch the module-level functions (e.g. db_root) and have them take
 # effect here without a reload.
 from . import rag_paths as _rag_paths
-from ._locks import SWAP_LOCK
+from ._locks import SWAP_LOCK, cross_process_lock
 
 
 def staging_dir(override: str | None = None) -> str:
@@ -641,6 +641,19 @@ def swap_staged_to_live(
             "[HotSwap] Staged Kùzu failed health check — keeping live graph, swapping LanceDB only"
         )
         has_kuzu = False
+    if has_lance:
+        # Never promote a torn/partial vector table over whatever is live:
+        # verify the staged table opens AND full-scans before touching live.
+        staged_lance_table = Path(s_lancedb) / f"{_rag_paths.LANCE_TABLE_NAME}.lance"
+        if not _live_lance_is_healthy(staged_lance_table):
+            logger.error(
+                "[HotSwap] Staged LanceDB failed health check — aborting swap; live data untouched"
+            )
+            return {
+                "status": "error",
+                "phase": "verify_staged",
+                "error": "staged_lancedb_unhealthy",
+            }
 
     start = time.monotonic()
 
@@ -778,15 +791,32 @@ def hotswap_ingest(
         logger.warning("[HotSwap] Skipped — another ingestion/swap is already in progress")
         return {"status": "skipped", "reason": "swap_in_progress"}
     try:
-        return _hotswap_ingest_locked(
-            target_directory,
-            staging_dir=staging_dir,
-            live_rag_dir=live_rag_dir,
-            keep_backup=keep_backup,
-            prefer_incremental=prefer_incremental,
-        )
+        with cross_process_lock() as locked:
+            if not locked:
+                logger.warning("[HotSwap] Skipped — another process holds the RAG ingest lock")
+                return {"status": "skipped", "reason": "cross_process_swap_in_progress"}
+            result = _hotswap_ingest_locked(
+                target_directory,
+                staging_dir=staging_dir,
+                live_rag_dir=live_rag_dir,
+                keep_backup=keep_backup,
+                prefer_incremental=prefer_incremental,
+            )
+            if result.get("status") == "ok":
+                _mark_rag_fresh(target_directory)
+            return result
     finally:
         SWAP_LOCK.release()
+
+
+def _mark_rag_fresh(target_directory: str) -> None:
+    """Best-effort: mark the RAG staleness tracker fresh after a successful swap."""
+    try:
+        from ..context.rag_staleness import get_staleness_tracker
+
+        get_staleness_tracker().mark_fresh(codebase_path=str(target_directory))
+    except Exception as exc:  # noqa: BLE001 — telemetry must not fail a completed swap
+        logger.warning("[HotSwap] mark_fresh skipped: %s", exc)
 
 
 def _hotswap_ingest_locked(

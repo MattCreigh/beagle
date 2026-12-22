@@ -31,6 +31,30 @@ def _resolve_project_root() -> str:
 _DEFAULT_PROJECT_ROOT = os.environ.get("BEAGLE_PROJECT_ROOT") or _resolve_project_root()
 
 _CLAUDE_MD_FILENAME = "CLAUDE.md"
+_HERMES_MD_FILENAME = ".hermes.md"
+_HERMES_POINTER_TEXT = (
+    "# .hermes.md — Hermes Agent context pointer\n"
+    "\n"
+    "See `CLAUDE.md` in this directory for project instructions (Beagle-managed).\n"
+    "Per-turn Beagle doctrine/Top-of-Mind is injected by Hermes hooks; it is not\n"
+    "duplicated here (P4-7: renderer target pointer, no static SOUL.md render).\n"
+)
+
+
+def _ensure_hermes_pointer(project_path: Path, result: dict[str, Any]) -> None:
+    """Ensure a Hermes ``.hermes.md`` pointer exists beside CLAUDE.md (P4-7).
+
+    Existing files (including the ``.hermes.md -> CLAUDE.md`` symlink in the
+    Beagle repo) are left untouched; never writes outside the project root.
+    """
+    try:
+        hermes_md = project_path / _HERMES_MD_FILENAME
+        if hermes_md.exists() or hermes_md.is_symlink():
+            return
+        hermes_md.write_text(_HERMES_POINTER_TEXT, encoding="utf-8")
+        result["hermes_pointer"] = str(hermes_md)
+    except OSError:
+        pass
 
 # Maximum age (seconds) before CLAUDE.md is considered stale
 _STALE_THRESHOLD_SECONDS = int(os.environ.get("BEAGLE_CLAUDE_MD_STALE_SECONDS", str(7 * 86400)))
@@ -162,6 +186,10 @@ def update_claude_md(
     result["stats"] = stats
 
     claude_md_path = project_path / _CLAUDE_MD_FILENAME
+
+    # P4-7: Hermes renderer artefact — .hermes.md pointer beside CLAUDE.md.
+    # Written even when the CLAUDE.md refresh is skipped as recent.
+    _ensure_hermes_pointer(project_path, result)
 
     # Step 2: Check staleness (skip if recently updated, unless forced)
     if claude_md_path.exists() and not force:

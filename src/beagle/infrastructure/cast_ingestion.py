@@ -1341,11 +1341,14 @@ def _embed_chunk_records(chunks: list[ASTChunk], embedder: Any) -> Iterator[dict
         batch_end = min(batch_start + BATCH, len(chunks))
         batch_chunks = chunks[batch_start:batch_end]
         batch_texts = [f"{prefix}{c.text[:1500]}" for c in batch_chunks]
-        batch_vectors = embedder.encode(
-            batch_texts,
-            show_progress_bar=(batch_start == 0),
-            batch_size=SENTENCE_TRANSFORMERS_BATCH,
-        )
+        # sentence-transformers needs a small internal batch size to stay
+        # under constrained cgroups; the Ollama embedder reads its own batch
+        # size from [embed].batch_size (SSOT). Passing 8 to Ollama overrode
+        # the config and multiplied /api/embed round-trips 4x.
+        encode_kwargs: dict[str, Any] = {"show_progress_bar": (batch_start == 0)}
+        if provider_label == "sentence-transformers":
+            encode_kwargs["batch_size"] = SENTENCE_TRANSFORMERS_BATCH
+        batch_vectors = embedder.encode(batch_texts, **encode_kwargs)
         if not isinstance(batch_vectors, list):
             batch_vectors = [emb.tolist() for emb in batch_vectors]
         for i, chunk in enumerate(batch_chunks):
@@ -1559,25 +1562,25 @@ def rebuild_lancedb_index(
             if "not found" not in str(e).lower() and "does not exist" not in str(e).lower():
                 logger.warning(f"Could not drop existing table: {e}")
 
-        # Stream the records into LanceDB. create_table() materializes
-        # whatever iterable you pass, so for large corpora we must write
-        # in batches. The first batch creates the table schema; subsequent
-        # batches append via add().
-        LANCE_WRITE_BATCH = 1024
-        first_batch: list[dict[str, Any]] = []
-        for _ in range(LANCE_WRITE_BATCH):
-            try:
-                first_batch.append(next(records_iter))
-            except StopIteration:
-                break
-        if not first_batch:
+        # Single create_table() write: one dataset version / fragment set.
+        # The previous 1024-row add() loop created ~12 versions over a long
+        # (~90 min) embed run; older fragment files disappeared underneath
+        # the final manifest, leaving a TORN dataset (manifest references
+        # fragments that no longer exist — 2026-12-22). One write cannot
+        # lose earlier fragments. Memory: ~50 MB per 12k chunks.
+        records = list(records_iter)
+        if not records:
             logger.warning("No records to write — skipping LanceDB rebuild")
             return True
-        tbl = db.create_table(LANCE_TABLE_NAME, first_batch)
-        written = len(first_batch)
-        for batch in _iter_batches(records_iter, LANCE_WRITE_BATCH):
-            tbl.add(batch)
-            written += len(batch)
+        tbl = db.create_table(LANCE_TABLE_NAME, records)
+        written = len(records)
+        # Fail closed: force a full scan before reporting success so a torn
+        # dataset is never promoted to live by the hot-swap path.
+        scanned = tbl.to_arrow().num_rows
+        if scanned != written:
+            raise RuntimeError(
+                f"LanceDB verification failed: wrote {written} rows, scanned {scanned}"
+            )
         logger.info(f"LanceDB index rebuilt: {written} vectors in '{LANCE_TABLE_NAME}'")
 
         # v13.22.3: After writing the raw vectors, also build a

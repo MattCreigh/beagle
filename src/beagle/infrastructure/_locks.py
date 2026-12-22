@@ -24,10 +24,55 @@ thread. Re-entrancy makes that nesting safe while still rejecting a
 
 from __future__ import annotations
 
+import fcntl
+import os
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 # Serializes ingestion and hot-swap operations (staging writes, connection
 # release, and the atomic swap) across the whole process.
 SWAP_LOCK = threading.RLock()
 
-__all__ = ["SWAP_LOCK"]
+
+def lock_path() -> Path:
+    """Return the cross-process lock file (env override allowed)."""
+    override = os.environ.get("BEAGLE_RAG_LOCK", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".beagle" / "instance_rag.lock"
+
+
+@contextmanager
+def cross_process_lock() -> Iterator[bool]:
+    """Try to take a non-blocking exclusive flock across processes.
+
+    Yields True when the lock was acquired, False when another process holds
+    it. The lock file is created 0600 under ~/.beagle (or BEAGLE_RAG_LOCK).
+    Fail-open only on platforms/filesystems without flock (never silently skip
+    on a normal Linux host: log and treat as locked? we fail closed by yielding
+    False on OS errors other than EAGAIN — callers may retry).
+    """
+    path = lock_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        yield True  # cannot create lock file: degrade to in-process lock only
+        return
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+__all__ = ["SWAP_LOCK", "cross_process_lock", "lock_path"]

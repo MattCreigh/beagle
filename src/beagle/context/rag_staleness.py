@@ -174,6 +174,26 @@ def _join_pending_reingests() -> None:
         t.join(timeout=remaining)
 
 
+def _default_reingest_target() -> str:
+    """Resolve the default RAG corpus root without ever selecting site-packages.
+
+    Order: BEAGLE_PROJECT_ROOT env -> [paths].workspace_root in the beagle
+    config -> the current working directory (unless it is inside an installed
+    package) -> ~/Projects/beagle. The old fallback used get_workspace_root(),
+    which is the beagle PACKAGE directory — a daemon/gateway process then
+    re-ingested site-packages/beagle into the host index (P0-2).
+    """
+    from .auto_hydration import _configured_workspace_root
+
+    configured = _configured_workspace_root()
+    if configured is not None:
+        return str(configured)
+    start = Path(os.getcwd()).resolve()
+    if "site-packages" not in start.parts:
+        return str(start)
+    return str(Path.home() / "Projects" / "beagle")
+
+
 def _ensure_exit_join_hook() -> None:
     global _EXIT_JOIN_REGISTERED
     if not _EXIT_JOIN_REGISTERED:
@@ -647,12 +667,7 @@ class RAGStalenessTracker:
         shape so any caller that wanted a result can still await the
         task returned by `trigger_reingest_async`.
         """
-        from ..utils.env_manager import get_workspace_root as _get_ws
-
-        target = codebase_path or os.environ.get(
-            "BEAGLE_PROJECT_ROOT",
-            str(_get_ws()),
-        )
+        target = codebase_path or _default_reingest_target()
 
         logger.info(f"[RAGStaleness] Background reingest starting for: {target}")
 

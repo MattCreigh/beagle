@@ -26,11 +26,46 @@ logger = logging.getLogger("Beagle.context.auto_hydration")
 # ── Configuration ──────────────────────────────────────────────────────────────
 
 
-def _resolve_project_root() -> str:
-    """Lazily resolve project root via canonical env_manager."""
-    from ..utils.env_manager import get_workspace_root
+def _configured_workspace_root() -> Path | None:
+    """Resolve the operator-configured workspace root (never site-packages).
 
-    return str(get_workspace_root())
+    Order: BEAGLE_PROJECT_ROOT env -> [paths].workspace_root in the beagle
+    config under BEAGLE_CONFIG_ROOT (~/.config/beagle). Returns None when unset
+    or pointing at a non-existent path.
+    """
+    env = os.environ.get("BEAGLE_PROJECT_ROOT", "").strip()
+    if env:
+        path = Path(env).expanduser()
+        if path.is_dir():
+            return path.resolve()
+    config_root = Path(
+        os.environ.get("BEAGLE_CONFIG_ROOT", "").strip()
+        or (Path.home() / ".config" / "beagle")
+    ).expanduser()
+    cfg = config_root / "beagle_core_config" / "config.toml"
+    try:
+        import tomllib
+
+        data = tomllib.loads(cfg.read_text(encoding="utf-8"))
+        raw = str((data.get("paths") or {}).get("workspace_root") or "").strip()
+        if raw and "${" not in raw:
+            path = Path(raw).expanduser()
+            if path.is_dir():
+                return path.resolve()
+    except (OSError, ValueError, tomllib.TOMLDecodeError):
+        pass
+    return None
+
+
+def _resolve_project_root() -> str:
+    """Lazily resolve the project root without ever selecting site-packages."""
+    configured = _configured_workspace_root()
+    if configured is not None:
+        return str(configured)
+    start = Path(os.getcwd()).resolve()
+    if "site-packages" not in start.parts:
+        return str(start)
+    return str(Path.home() / "Projects" / "beagle")
 
 
 _DEFAULT_PROJECT_ROOT = os.environ.get("BEAGLE_PROJECT_ROOT") or _resolve_project_root()
@@ -96,13 +131,22 @@ _PROJECT_MARKERS = {".git", "pyproject.toml", "setup.py", "Cargo.toml", "go.mod"
 def get_project_root() -> Path:
     """Walk up from CWD to find a project root directory.
 
-    Looks for common project markers (.git, pyproject.toml, etc.).
+    Order: explicit BEAGLE_PROJECT_ROOT / configured [paths].workspace_root is
+    preferred when the CWD has no project marker (e.g. the gateway/daemon cwd);
+    a cwd inside an installed package (site-packages) is never returned.
     Falls back to CWD if no marker is found.
     """
-    start = Path(os.environ.get("BEAGLE_PROJECT_ROOT", os.getcwd())).resolve()
+    env = os.environ.get("BEAGLE_PROJECT_ROOT", "").strip()
+    if env:
+        path = Path(env).expanduser()
+        if path.is_dir():
+            return path.resolve()
+    start = Path(os.getcwd()).resolve()
 
-    # If start is already a project root, return it
-    if any((start / marker).exists() for marker in _PROJECT_MARKERS):
+    # If start is already a project root, return it (unless site-packages)
+    if "site-packages" not in start.parts and any(
+        (start / marker).exists() for marker in _PROJECT_MARKERS
+    ):
         return start
 
     # Walk up
@@ -111,9 +155,22 @@ def get_project_root() -> Path:
         parent = current.parent
         if parent == current:
             break
-        if any((parent / marker).exists() for marker in _PROJECT_MARKERS):
+        if "site-packages" not in parent.parts and any(
+            (parent / marker).exists() for marker in _PROJECT_MARKERS
+        ):
             return parent
         current = parent
+
+    configured = _configured_workspace_root()
+    if configured is not None:
+        return configured
+    if "site-packages" in start.parts:
+        logger.warning(
+            "[AutoHydration] Refusing site-packages cwd %s; using %s",
+            start,
+            Path.home() / "Projects" / "beagle",
+        )
+        return Path.home() / "Projects" / "beagle"
 
     logger.warning(f"[AutoHydration] No project root found, using CWD: {start}")
     return start
