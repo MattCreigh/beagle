@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -199,3 +201,45 @@ class TestDirhashContainment:
         sub.mkdir()
         monkeypatch.chdir(tmp_path)
         assert dirhash("sub") == dirhash(sub.resolve())
+
+
+class TestClientHandlerLifecycle:
+    """A disconnected client must not leave a spinning handler thread.
+
+    fakeredis's own handler loops on ``time.sleep(0)`` when ``readline()``
+    reports EOF, so the Beacon's handler must terminate on disconnect.
+    """
+
+    def test_closed_clients_do_not_leak_handler_threads(self, tmp_path: Path) -> None:
+        sock_path = tmp_path / "handlers.sock"
+        server = UnixFakeServer(sock_path)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            clients = []
+            for _ in range(5):
+                client = redis.Redis(
+                    unix_socket_path=str(sock_path), decode_responses=True
+                )
+                assert client.ping()
+                client.set("k", "v")
+                assert client.get("k") == "v"
+                clients.append(client)
+            assert len(server.clients) == 5
+            for client in clients:
+                client.close()
+
+            deadline = time.monotonic() + 5.0
+            while server.clients and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert server.clients == {}, "disconnected clients stayed registered"
+            handler_threads = [
+                t
+                for t in threading.enumerate()
+                if "process_request_thread" in t.name
+            ]
+            assert handler_threads == [], f"leaked handler threads: {handler_threads}"
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)

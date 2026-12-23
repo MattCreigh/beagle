@@ -19,6 +19,7 @@ import contextlib
 import itertools
 import logging
 import os
+import select
 import socket
 import socketserver
 import threading
@@ -50,6 +51,53 @@ CAPABILITIES = BackendCapabilities(
         "redis-py. Parent plan (plans/beagle-beacon-coordination.xml) D-02, D-03."
     ),
 )
+
+
+class _EofTerminatingHandler(TCPFakeRequestHandler):
+    """fakeredis's request handler without the idle busy-spin and EOF leak.
+
+    Upstream reads ``self.rfile.readline()`` on the non-blocking socket set
+    up in ``setup()``. There, "no data right now" and "peer closed" both
+    return ``b""``; upstream treats both as "wait" and loops on
+    ``time.sleep(0)``. The result is that every connection — including every
+    disconnected one, whose loop never exits — spins at a full core, and
+    short-lived callers (a roster lookup per turn) accumulate one zombie
+    handler thread per connection until the Beacon starves the host.
+
+    Here a ``select`` wait distinguishes the two cases: readable + ``recv``
+    returning ``b""`` is EOF (break, so ``finish()`` runs and the client is
+    dropped from ``server.clients``); not readable is just an idle
+    connection (loop after the timeout, near-zero CPU). Protocol handling
+    stays in fakeredis's own code path; only the read strategy changes.
+    """
+
+    _POLL_SECONDS = 0.5
+
+    def handle(self) -> None:
+        while not self.server._shutdown_event.is_set():
+            try:
+                if self.shutdown_request:
+                    break
+                if self.current_client.can_read():
+                    response = self.current_client.read_response()
+                    self.writer.dump(response)
+                    continue
+                readable, _, _ = select.select(
+                    [self.connection], [], [], self._POLL_SECONDS
+                )
+                if not readable:
+                    continue
+                data = self.connection.recv(65536)
+                if data == b"":
+                    break
+                self.current_client.get_socket().sendall(data)
+            except (BlockingIOError, InterruptedError):
+                continue
+            except Exception as exc:  # noqa: BLE001 - mirror upstream's catch-all
+                logger.debug("beacon client handler error: %s", exc)
+                with contextlib.suppress(Exception):
+                    self.writer.dump(exc)
+                break
 
 
 class UnixFakeServer(socketserver.ThreadingUnixStreamServer):
@@ -99,7 +147,9 @@ class UnixFakeServer(socketserver.ThreadingUnixStreamServer):
 
         old_umask = os.umask(0o077)
         try:
-            super().__init__(str(path), TCPFakeRequestHandler)
+            # Our handler, not TCPFakeRequestHandler: the upstream handler
+            # busy-spins forever on client EOF (see _EofTerminatingHandler).
+            super().__init__(str(path), _EofTerminatingHandler)
         finally:
             os.umask(old_umask)
 
