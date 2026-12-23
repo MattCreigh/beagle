@@ -23,7 +23,9 @@ import pytest
 
 from beagle.style_guides.render import GooseTopOfMindRenderer
 
-HERMES_MAIN_MAX_BYTES = 6_500
+# The immutable security floor is rendered in full (never clipped), so the
+# budget leaves room for it: measured 6,953 bytes against 13,591 for Goose.
+HERMES_MAIN_MAX_BYTES = 8_000
 
 # Goose-era / contradictory strings that must never reach a Hermes turn.
 HERMES_FORBIDDEN_TERMS = (
@@ -31,7 +33,10 @@ HERMES_FORBIDDEN_TERMS = (
     "</final_answer>",
     "Delegate by default",
     "minimax-m3",
-    "goose",
+    # Not the bare word "goose": the immutable security floor legitimately
+    # names the legacy secrets path ~/.config/goose/secrets.yaml.
+    "tools that goose has registered",
+    "once per turn",
     "Beagle Orchestrator",
     "post_final_answer_fold",
     "<deliberation_matrix>",
@@ -103,7 +108,8 @@ def test_default_and_hermes_render_are_distinct(
         tiered=True, host="hermes", role="main"
     )
     assert hermes_xml != goose_xml
-    assert len(hermes_xml.encode("utf-8")) < len(goose_xml.encode("utf-8")) * 0.5
+    # Roughly half the Goose block (6,953 of 13,591 bytes when written).
+    assert len(hermes_xml.encode("utf-8")) < len(goose_xml.encode("utf-8")) * 0.6
     assert len(hermes_queries) < len(goose_queries)
 
 
@@ -232,6 +238,19 @@ def test_hermes_main_is_valid_xml_and_within_budget(
     assert queries == []
     assert "<expand>" not in xml
     assert "<hydrator" not in xml
+    # The immutable tier is never shortened: no clipped value, and the
+    # guidance that an earlier clip cut is present in full.
+    immutable = xml[xml.index('name="Security Baseline Floor"') :]
+    immutable = immutable[: immutable.index("</style_guide>")]
+    assert "\u2026" not in immutable
+    for full_rule in (
+        "sopsSecrets.toml",
+        "explicit mode 0o600",
+        "Path.name",
+        "parameterized",
+        "Ed25519",
+    ):
+        assert full_rule in immutable, full_rule
     assert "<rag_queries" not in xml
 
 

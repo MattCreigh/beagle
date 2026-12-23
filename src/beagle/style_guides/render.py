@@ -418,8 +418,11 @@ class GooseTopOfMindRenderer:
         """Render the immutable security floor compactly, keeping every invariant.
 
         Each subsection becomes a single line of ``key=value`` pairs so the
-        per-turn block stays small without dropping a security invariant. Long
-        prose values are clipped at 64 chars; structured values are ignored.
+        per-turn block stays compact. Values are rendered in full: this is
+        the immutable tier, and an earlier version clipped each value at 56
+        characters, which cut required guidance (the vault path, the
+        explicit 0o600/0400 mode, the ``Path.name`` log rule). Structured
+        values are ignored.
         """
         pad = " " * indent
         lines = [
@@ -432,7 +435,7 @@ class GooseTopOfMindRenderer:
             for key, value in data.items():
                 if isinstance(value, (dict, list)):
                     continue
-                text = self._clip_text(str(value).strip(), 56)
+                text = str(value).strip()
                 pairs.append(f"{key}={self._xml_escape(text)}")
             if pairs:
                 lines.append(
@@ -676,7 +679,9 @@ class GooseTopOfMindRenderer:
     # Hermes-native lean Top-of-Mind budget. The Hermes main turn omits
     # Goose-only sections and filters contradictory entries; exceeding this
     # budget is logged (not clipped) so the TOML tier gets pruned at root.
-    HERMES_TOM_SOFT_CAP_BYTES: ClassVar[int] = 6_500
+    # The immutable security floor is rendered in full, so the budget leaves
+    # room for it (measured 6,953 bytes against 13,591 for Goose).
+    HERMES_TOM_SOFT_CAP_BYTES: ClassVar[int] = 8_000
 
     def _always_bytes_cap(self, guides: list[dict]) -> int:
         """The doctrine's declared always-on budget (informational).

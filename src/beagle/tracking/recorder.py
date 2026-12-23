@@ -23,8 +23,11 @@ from .models import Finding, NodeRun, WorkflowRun
 logger = logging.getLogger("Beagle.tracking.recorder")
 
 #: Workflow names that carry no attribution and must never be persisted as
-#: if they were real workflows.
+#: if they were a workflow name.
 _PLACEHOLDER_WORKFLOW_NAMES = frozenset({"", "unknown", "none", "null"})
+
+#: Name recorded for a real run whose emitter supplied no workflow name.
+UNNAMED_WORKFLOW_NAME = "unnamed"
 
 
 def _is_uuid(value: str) -> bool:
@@ -47,7 +50,7 @@ def _resolve_workflow_name(event: WorkflowStarted) -> str:
     in that case filled ``tracking.db`` with unattributable failure rows, so
     this resolver only accepts an explicit metadata name or a non-UUID
     workflow_id. Returns ``""`` when no trustworthy name is available and the
-    caller must skip the row.
+    caller records the run as ``UNNAMED_WORKFLOW_NAME``.
     """
     metadata = event.metadata or {}
     for key in ("workflow_name", "workflow", "name"):
@@ -94,15 +97,11 @@ class RunRecorder:
             logger.error(f"RunRecorder failed to process event {type(event).__name__}: {e}")
 
     def _record_workflow_start(self, event: WorkflowStarted) -> None:
-        workflow_name = _resolve_workflow_name(event)
-        if not workflow_name:
-            logger.warning(
-                "RunRecorder skipping WorkflowStarted without a resolvable "
-                "workflow_name (workflow_id=%s); pass metadata['workflow_name'] "
-                "from the caller instead of logging an 'unknown' row.",
-                event.workflow_id,
-            )
-            return
+        # A start event with no resolvable name is still a real run: record it
+        # as "unnamed". Skipping it (the first version of this guard) dropped
+        # every orchestrator run, which publishes a UUID id and no name, and
+        # left its node rows orphaned.
+        workflow_name = _resolve_workflow_name(event) or UNNAMED_WORKFLOW_NAME
         run = WorkflowRun(
             id=event.workflow_id,
             workflow_name=workflow_name,

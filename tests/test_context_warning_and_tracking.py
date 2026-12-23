@@ -29,6 +29,7 @@ from beagle.cost_tracker import (
 )
 from beagle.events import (
     ContextWarning,
+    NodeStarted,
     WorkflowCompleted,
     WorkflowStarted,
 )
@@ -217,20 +218,22 @@ def test_recorder_records_real_workflow_name_and_outcome(tmp_path: Path) -> None
     assert runs[0].total_duration_seconds == pytest.approx(12.5)
 
 
-def test_recorder_skips_unattributable_unknown_workflow_rows(tmp_path: Path) -> None:
+def test_recorder_records_unnamed_runs_instead_of_dropping_them(tmp_path: Path) -> None:
     db = TrackingDatabase(tmp_path / "tracking.db")
     rec = RunRecorder(db)
 
-    # UUID workflow_id + no workflow_name in metadata -> must be skipped, not
-    # persisted as workflow_name='unknown'.
+    # The shape the orchestrator publishes when a run has no name: a UUID
+    # workflow_id and no workflow_name. This is a real run and must be recorded
+    # (an earlier version skipped it, which dropped every orchestrator run).
+    orchestrator_id = str(uuid.uuid4())
     rec.handle_event(
         WorkflowStarted(
-            workflow_id=str(uuid.uuid4()),
+            workflow_id=orchestrator_id,
             query="q",
-            metadata={"model": "gemini-2.5-pro"},
+            metadata={"model": "gemini-2.5-pro", "workflow_name": ""},
         )
     )
-    # Explicit placeholder metadata is equally unattributable.
+    # An explicit placeholder is equally nameless.
     rec.handle_event(
         WorkflowStarted(
             workflow_id=str(uuid.uuid4()),
@@ -238,9 +241,23 @@ def test_recorder_skips_unattributable_unknown_workflow_rows(tmp_path: Path) -> 
             metadata={"workflow_name": "unknown"},
         )
     )
-    assert db.get_workflow_runs(limit=50) == []
+    runs = db.get_workflow_runs(limit=50)
+    assert sorted(r.workflow_name for r in runs) == ["unnamed", "unnamed"]
+    assert orchestrator_id in {r.id for r in runs}
 
-    # A non-UUID workflow_id is a real workflow name (utility server pattern).
+    # A node row for a recorded run now has a parent run (no longer an orphan).
+    rec.handle_event(
+        NodeStarted(workflow_id=orchestrator_id, node_name="scan", metadata={})
+    )
+    with sqlite3.connect(db.db_path) as conn:
+        orphans = conn.execute(
+            "SELECT COUNT(*) FROM node_runs "
+            "WHERE workflow_run_id NOT IN (SELECT id FROM workflow_runs)"
+        ).fetchone()[0]
+        node_rows = conn.execute("SELECT COUNT(*) FROM node_runs").fetchone()[0]
+    assert node_rows == 1 and orphans == 0
+
+    # A real name is still preferred over the fallback.
     rec.handle_event(
         WorkflowStarted(
             workflow_id="research_deep",
@@ -248,10 +265,10 @@ def test_recorder_skips_unattributable_unknown_workflow_rows(tmp_path: Path) -> 
             metadata={},
         )
     )
-    runs = db.get_workflow_runs(limit=50)
-    assert [r.workflow_name for r in runs] == ["research_deep"]
+    names = sorted(r.workflow_name for r in db.get_workflow_runs(limit=50))
+    assert names == ["research_deep", "unnamed", "unnamed"]
 
-    # Verify nothing named 'unknown' is stored in the DB.
+    # Nothing named 'unknown' is stored.
     with sqlite3.connect(db.db_path) as conn:
         count = conn.execute(
             "SELECT COUNT(*) FROM workflow_runs WHERE workflow_name = 'unknown'"

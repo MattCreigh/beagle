@@ -767,7 +767,13 @@ class DAGOrchestrator:
                 budget_usd=self.budget_usd,
                 mode=self.state.workflow_mode if hasattr(self.state, "workflow_mode") else "audit",
                 nodes=list(self.nodes.keys()),
-                metadata={"model": self.model},
+                # The recorder needs the name here: with only the UUID id it
+                # cannot attribute the run. Empty when this run has no name;
+                # the recorder then records it as "unnamed".
+                metadata={
+                    "model": self.model,
+                    "workflow_name": getattr(self, "_workflow_name", "") or "",
+                },
             )
         )
 
