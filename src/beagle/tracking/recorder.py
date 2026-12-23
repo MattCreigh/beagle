@@ -22,6 +22,51 @@ from .models import Finding, NodeRun, WorkflowRun
 
 logger = logging.getLogger("Beagle.tracking.recorder")
 
+#: Workflow names that carry no attribution and must never be persisted as
+#: if they were real workflows.
+_PLACEHOLDER_WORKFLOW_NAMES = frozenset({"", "unknown", "none", "null"})
+
+
+def _is_uuid(value: str) -> bool:
+    """Return True when ``value`` is a bare UUID (an ID, not a workflow name)."""
+    try:
+        uuid.UUID(value)
+    except (ValueError, AttributeError, TypeError):
+        return False
+    return True
+
+
+def _resolve_workflow_name(event: WorkflowStarted) -> str:
+    """Resolve a real workflow name for a WorkflowStarted event.
+
+    ``WorkflowStarted`` has no dedicated ``workflow_name`` field; emitters put
+    it in ``metadata`` (``workflow_name`` / ``workflow`` / ``name``). Some
+    emitters instead pass the workflow name as ``workflow_id`` (mcp utility
+    server), while the orchestrator uses a UUID ``workflow_id`` and historically
+    omitted the name from metadata. Falling back to the literal ``"unknown"``
+    in that case filled ``tracking.db`` with unattributable failure rows, so
+    this resolver only accepts an explicit metadata name or a non-UUID
+    workflow_id. Returns ``""`` when no trustworthy name is available and the
+    caller must skip the row.
+    """
+    metadata = event.metadata or {}
+    for key in ("workflow_name", "workflow", "name"):
+        candidate = metadata.get(key)
+        if isinstance(candidate, str):
+            cleaned = candidate.strip()
+            if cleaned and cleaned.lower() not in _PLACEHOLDER_WORKFLOW_NAMES:
+                return cleaned
+
+    workflow_id = (event.workflow_id or "").strip()
+    if (
+        workflow_id
+        and workflow_id.lower() not in _PLACEHOLDER_WORKFLOW_NAMES
+        and not _is_uuid(workflow_id)
+    ):
+        return workflow_id
+
+    return ""
+
 
 class RunRecorder:
     """Subscriber that persists events to the tracking database."""
@@ -49,9 +94,18 @@ class RunRecorder:
             logger.error(f"RunRecorder failed to process event {type(event).__name__}: {e}")
 
     def _record_workflow_start(self, event: WorkflowStarted) -> None:
+        workflow_name = _resolve_workflow_name(event)
+        if not workflow_name:
+            logger.warning(
+                "RunRecorder skipping WorkflowStarted without a resolvable "
+                "workflow_name (workflow_id=%s); pass metadata['workflow_name'] "
+                "from the caller instead of logging an 'unknown' row.",
+                event.workflow_id,
+            )
+            return
         run = WorkflowRun(
             id=event.workflow_id,
-            workflow_name=event.metadata.get("workflow_name", "unknown"),
+            workflow_name=workflow_name,
             query=event.query,
             mode=event.mode,
             started_at=event.timestamp,

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -11,6 +13,41 @@ from typing import Any
 from .models import SCHEMA, Finding, NodeRun, WorkflowRun
 
 logger = logging.getLogger("Beagle.tracking.db")
+
+#: Explicit operator/test override for the tracking DB location. Always wins
+#: over every default (including the pytest isolation guard).
+TRACKING_DB_ENV_VAR = "BEAGLE_TRACKING_DB"
+
+
+def resolve_default_db_path() -> Path:
+    """Resolve the default tracking database path.
+
+    Resolution order:
+
+    1. ``$BEAGLE_TRACKING_DB`` — explicit override, honoured everywhere
+       (including under pytest, so a test can opt into a specific path).
+    2. Under pytest (``PYTEST_CURRENT_TEST`` set): isolate from the user's
+       live ``~/.beagle/tracking.db``. If a test already set an explicit
+       ``$BEAGLE_DATA_ROOT`` (the tmp_path fixture pattern), honour that;
+       otherwise use a per-process temp database. This prevents unit tests
+       that construct ``TrackingDatabase()`` / ``RunRecorder()`` with no
+       arguments from polluting the operator's real run history and ``beagle
+       stats`` output.
+    3. ``get_data_root() / "tracking.db"`` — production state location.
+    """
+    override = os.environ.get(TRACKING_DB_ENV_VAR)
+    if override:
+        return Path(override).expanduser()
+
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        data_root = os.environ.get("BEAGLE_DATA_ROOT")
+        if data_root:
+            return Path(data_root).expanduser() / "tracking.db"
+        return Path(tempfile.gettempdir()) / f"beagle-tracking-pytest-{os.getpid()}.db"
+
+    from beagle.config.paths import get_data_root
+
+    return get_data_root() / "tracking.db"
 
 
 class TrackingDatabase:
@@ -35,9 +72,7 @@ class TrackingDatabase:
             # the state location had any effect. get_data_root()'s own
             # docstring names "tracking DBs" as its responsibility.
             # </invariant>
-            from beagle.config.paths import get_data_root
-
-            db_path = get_data_root() / "tracking.db"
+            db_path = resolve_default_db_path()
 
         self.db_path = db_path
         self.db_path.parent.mkdir(parents=True, exist_ok=True)

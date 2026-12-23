@@ -83,6 +83,99 @@ app = FastMCP(
 )
 
 
+# ── Tool profiles (opt-in surface slimming) ───────────────────────────────────
+
+TOOL_PROFILE_ENV = "BEAGLE_MCP_PROFILE"
+DEFAULT_TOOL_PROFILE = "full"
+
+# Lean surface for hosts (Hermes) that already provide their own web/arxiv/
+# extension/meta/plugin tools natively. Keeping this list explicit makes the
+# contract auditable and prevents accidental exposure of duplicate surfaces.
+HERMES_PROFILE_TOOLS: frozenset[str] = frozenset(
+    {
+        # RAG & code graph
+        "rag_search",
+        "rag_status",
+        "rag_health_check",
+        "rag_hotswap_ingest",
+        "code_search",
+        "code_context",
+        "graph_callers",
+        "graph_callees",
+        "graph_imports",
+        "graph_dependents",
+        "graph_class_hierarchy",
+        # Style guides
+        "list_style_guides",
+        "get_style_guide",
+        # Session/context continuity
+        "beagle_session_bootstrap",
+        "beagle_progress_update",
+        "check_and_fold_context",
+        "post_compaction_rehydrate",
+        "query_fold",
+        # Workflow execution
+        "list_available_workflows",
+        "route_query_to_workflow",
+        "run_beagle_workflow",
+        # Diagnostics
+        "health_check",
+    }
+)
+
+# None = expose every registered tool (default, backwards compatible).
+TOOL_PROFILES: dict[str, frozenset[str] | None] = {
+    "full": None,
+    "hermes": HERMES_PROFILE_TOOLS,
+}
+
+# Tools hidden by the active profile, kept for lossless profile switching.
+_PROFILE_HIDDEN: dict[str, Any] = {}
+
+
+def resolve_tool_profile(value: str | None = None) -> str:
+    """Resolve the active tool profile from *value* or the environment.
+
+    Unknown values log a warning and fail safe to ``full`` so a typo can never
+    remove tools a caller depends on.
+    """
+    raw = os.environ.get(TOOL_PROFILE_ENV, DEFAULT_TOOL_PROFILE) if value is None else value
+    profile = str(raw or DEFAULT_TOOL_PROFILE).strip().lower()
+    if profile in TOOL_PROFILES:
+        return profile
+    logger.warning(
+        "Unknown %s=%r — falling back to '%s' (fail-safe)",
+        TOOL_PROFILE_ENV,
+        raw,
+        DEFAULT_TOOL_PROFILE,
+    )
+    return DEFAULT_TOOL_PROFILE
+
+
+def apply_tool_profile(profile: str | None = None) -> list[str]:
+    """Filter the root surface to the selected profile; return kept tool names.
+
+    Filtering only adjusts the root tool manager's registry; MCP resources and
+    prompts remain untouched. Previously hidden tools are restored first so
+    switching between profiles is lossless.
+    """
+    name = resolve_tool_profile(profile)
+    allowed = TOOL_PROFILES[name]
+    tm = app._tool_manager
+    for tool_name, tool in list(_PROFILE_HIDDEN.items()):
+        tm._tools.setdefault(tool_name, tool)
+    _PROFILE_HIDDEN.clear()
+    if allowed is not None:
+        for tool in list(tm.list_tools()):
+            if tool.name not in allowed:
+                hidden = tm._tools.pop(tool.name, None)
+                if hidden is not None:
+                    _PROFILE_HIDDEN[tool.name] = hidden
+    kept = sorted(t.name for t in tm.list_tools())
+    logger.info("MCP tool profile '%s': exposing %d tools", name, len(kept))
+    return kept
+
+
 # ── Absorption plumbing ───────────────────────────────────────────────────────
 
 
@@ -166,6 +259,9 @@ def _unmount(report: AbsorbReport) -> None:
     """Remove everything a previous _absorb mounted for this owner."""
     with SWAP_LOCK:
         for name in report.tools:
+            _PROFILE_HIDDEN.pop(name, None)
+            if name not in app._tool_manager._tools:
+                continue
             try:
                 app._tool_manager.remove_tool(name)
             except Exception as exc:  # noqa: BLE001 - unmount must not crash reload
@@ -570,6 +666,7 @@ def reconcile_plugins(reason: str = "manual") -> dict[str, Any]:
                 )
             _PLUGIN_VIEWS.clear()
             _PLUGIN_VIEWS.update(views)
+            apply_tool_profile()
             return {"reason": reason, "registry_error": state.error, "mounted": sorted(_MOUNTED)}
 
         if not state.hotswap_enabled and _MOUNTED:
@@ -648,6 +745,7 @@ def reconcile_plugins(reason: str = "manual") -> dict[str, Any]:
 
         _PLUGIN_VIEWS.clear()
         _PLUGIN_VIEWS.update(views)
+        apply_tool_profile()
         return {
             "reason": reason,
             "registry_error": "",
@@ -746,6 +844,7 @@ def build_app() -> FastMCP:
         mcp_utility_server.set_tool_catalog(
             lambda: [(t.name, t.description or "") for t in app._tool_manager.list_tools()]
         )
+    apply_tool_profile()
     return app
 
 
@@ -766,5 +865,9 @@ if __name__ == "__main__":
             "is permitted for the unified surface."
         )
     server = build_app()
-    logger.info("Unified Beagle MCP starting (tools=%d)", len(server._tool_manager.list_tools()))
+    logger.info(
+        "Unified Beagle MCP starting (profile=%s, tools=%d)",
+        resolve_tool_profile(),
+        len(server._tool_manager.list_tools()),
+    )
     server.run(transport="stdio")

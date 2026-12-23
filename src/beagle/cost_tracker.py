@@ -29,6 +29,12 @@ CONTEXT_WARNING_THRESHOLD = 0.80  # 80%
 CONTEXT_CRITICAL_THRESHOLD = 0.95  # 95%
 MAX_PROMPT_RATIO = 0.70  # Max 70% of context for input prompt
 
+#: Unit contract for ``ContextWarning.utilization``: a fraction where 1.0 means
+#: 100% of the context window. The same value is echoed in event metadata as
+#: ``utilization_ratio`` alongside ``utilization_pct`` (0-100) so consumers
+#: never have to guess whether to multiply by 100.
+CONTEXT_WARNING_UTILIZATION_UNIT = "ratio_0_1"
+
 
 # ── Model Data (consolidated from config/models.py) ────────────────────────────
 # These are lazy-populated from MODEL_CONFIGS on first access.
@@ -415,11 +421,32 @@ class ContextAwareCostTracker:
     async def update_context(self, input_tokens: int, output_tokens: int) -> ContextWindowStatus:
         """Update context window with new token usage.
 
-        v13.21.3: Publish a ContextWarning event on every call (debounced to
-        0.5% utilization change) so the TUI context-progress bar reflects
-        current usage instead of staying stuck at 0% until the warning
-        threshold is crossed. The TUI already handles ContextWarning — no
-        new event type needed.
+        Context accounting model
+        ------------------------
+        ``ContextWindowStatus.current_tokens`` tracks the size of the *active*
+        context window, not a lifetime cumulative token counter. An LLM call's
+        ``input_tokens`` already contains the whole prompt (system + history +
+        new turn); adding it to every previous call made ``current_tokens`` grow
+        unboundedly across a long-lived daemon / session and produced
+        nonsensical utilization (e.g. 3,589,434 / 128,000 tokens → warnings
+        hundreds of thousands of percent over the window).
+
+        Therefore:
+        * when ``input_tokens > 0``, the active window becomes
+          ``input_tokens + output_tokens`` (the latest prompt plus its reply);
+        * when ``input_tokens == 0`` (streamed/continuation output only), the
+          reply is appended to the current window;
+        * cumulative spend/totals remain in ``_total_input_tokens`` /
+          ``_total_output_tokens`` and ``total_tokens``, untouched by this.
+
+        Call :meth:`reset_context` when a session ends or after compaction so
+        the next exchange starts from an empty window.
+
+        Unit contract: every ``ContextWarning`` published here carries
+        ``utilization`` as a **fraction in [0.0, 1.0+]** (1.0 == 100%), matching
+        ``ContextWindowStatus.utilization`` and the ``context.warning``
+        consumers (e.g. ``token_counter_subscriber`` compares against 0.58 /
+        0.85 thresholds). Never publish ``utilization_percent`` on this event.
         """
         if input_tokens < 0 or output_tokens < 0:
             logger.error(f"Negative token count rejected: in={input_tokens}, out={output_tokens}")
@@ -428,19 +455,22 @@ class ContextAwareCostTracker:
             self._total_input_tokens += input_tokens
             self._total_output_tokens += output_tokens
 
-            # Running estimate of context (approximation)
-            self.context_status.current_tokens = (
-                self._total_input_tokens + self._total_output_tokens
-            )
+            # Active context window size (see docstring): the latest prompt
+            # already carries prior history, so do not accumulate it on top
+            # of previous requests.
+            if input_tokens > 0:
+                self.context_status.current_tokens = input_tokens + output_tokens
+            else:
+                self.context_status.current_tokens += output_tokens
 
             if self.context_status.current_tokens > self.context_status.peak_tokens:
                 self.context_status.peak_tokens = self.context_status.current_tokens
 
             # v13.21.3: Publish a continuous context update so the TUI bar
-            # animates smoothly. Debounced to 0.1% granularity — at <1.3M
-            # tokens per model call this is still orders of magnitude below
-            # the per-turn rate, so we get one event per visible bar tick
-            # rather than per token.
+            # animates smoothly. Debounced to 0.5 percentage points (0.005 as
+            # a fraction) — at <1.3M tokens per model call this is still
+            # orders of magnitude below the per-turn rate, so we get one
+            # event per visible bar tick rather than per token.
             self._maybe_publish_context_update()
 
             # Check thresholds
@@ -458,9 +488,11 @@ class ContextAwareCostTracker:
                         ContextWarning(
                             workflow_id=self.workflow_id,
                             node_name="",
-                            utilization=self.context_status.utilization_percent,
+                            # Fraction (1.0 == 100%), NOT percentage.
+                            utilization=self.context_status.utilization,
                             current_tokens=self.context_status.current_tokens,
                             max_tokens=self.context_status.context_window,
+                            metadata=self._context_warning_metadata(),
                         )
                     )
                 except ImportError as e:
@@ -479,15 +511,45 @@ class ContextAwareCostTracker:
                         ContextWarning(
                             workflow_id=self.workflow_id,
                             node_name="",
-                            utilization=self.context_status.utilization_percent,
+                            # Fraction (1.0 == 100%), NOT percentage.
+                            utilization=self.context_status.utilization,
                             current_tokens=self.context_status.current_tokens,
                             max_tokens=self.context_status.context_window,
+                            metadata=self._context_warning_metadata(),
                         )
                     )
                 except ImportError as e:
                     logger.debug(f"Failed to publish ContextWarning: {e}")
 
             return self.context_status
+
+    def reset_context(self) -> None:
+        """Reset active context-window accounting for a new session/compaction.
+
+        Clears the active token count, peak, warning/critical latches and the
+        debounce state so the next exchange starts from an empty window.
+        Lifetime token/cost totals (``total_tokens``, ``_total_cost`` and
+        ``usage_history``) are intentionally preserved — they are cumulative
+        accounting, not context-window state.
+        """
+        self.context_status.current_tokens = 0
+        self.context_status.peak_tokens = 0
+        self.context_status.warning_issued = False
+        self.context_status.critical_issued = False
+        self._last_published_pct = -1.0
+
+    def _context_warning_metadata(self) -> dict[str, Any]:
+        """Explicit unit metadata attached to every ContextWarning.
+
+        ``utilization`` on the event is a 0.0-1.0+ ratio. Consumers that want a
+        percentage should read ``utilization_pct`` from here rather than
+        multiplying the ratio themselves.
+        """
+        return {
+            "utilization_unit": CONTEXT_WARNING_UTILIZATION_UNIT,
+            "utilization_ratio": self.context_status.utilization,
+            "utilization_pct": self.context_status.utilization_percent,
+        }
 
     def _maybe_publish_context_update(self) -> None:
         """Publish a ContextWarning event for the TUI progress bar (debounced).
@@ -497,11 +559,15 @@ class ContextAwareCostTracker:
         fire on every 0.5 percentage-point change so the bar animates
         smoothly with each LLM call. The first call (initial state) always
         publishes so the bar shows the starting position rather than 0%.
+
+        ``ContextWarning.utilization`` is published as a fraction (0.0-1.0+),
+        matching ``ContextWindowStatus.utilization`` and the event consumers.
         """
-        util_pct = self.context_status.utilization_percent
-        if self._last_published_pct >= 0.0 and abs(util_pct - self._last_published_pct) < 0.5:
+        util = self.context_status.utilization
+        # 0.5 percentage points expressed as a fraction.
+        if self._last_published_pct >= 0.0 and abs(util - self._last_published_pct) < 0.005:
             return
-        self._last_published_pct = util_pct
+        self._last_published_pct = util
         try:
             from .events import ContextWarning, get_event_bus
 
@@ -509,9 +575,11 @@ class ContextAwareCostTracker:
                 ContextWarning(
                     workflow_id=self.workflow_id,
                     node_name="",
-                    utilization=util_pct,
+                    # Fraction (1.0 == 100%), NOT percentage.
+                    utilization=util,
                     current_tokens=self.context_status.current_tokens,
                     max_tokens=self.context_status.context_window,
+                    metadata=self._context_warning_metadata(),
                 )
             )
         except ImportError as e:

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any, ClassVar
@@ -42,6 +43,23 @@ from .version_resolver import (
 type TomlValue = str | int | float | bool | list["TomlValue"] | dict[str, "TomlValue"] | None
 
 logger = logging.getLogger("Beagle.style_guides.renderer")
+
+# ── Hermes-native Top-of-Mind filters ───────────────────────────────────────
+# The tiered Top-of-Mind is shared by Goose and Hermes, but the Goose-era
+# load-bearing patterns / anti-patterns contain controller directives that
+# directly contradict the Hermes role protocol (e.g. "Delegate by default"
+# vs. "Do NOT call run_beagle_workflow ... in the main session"). When a
+# caller identifies itself as Hermes, those Goose-only or contradictory
+# entries are dropped and the output is compacted to fit the Hermes budget.
+_HERMES_PATTERN_DENYLIST = re.compile(
+    r"goose|</final_answer>|run_beagle_workflow|route_query_to_workflow"
+    r"|once per turn|minimax-m3",
+    re.IGNORECASE,
+)
+_HERMES_FORBIDDEN_DENYLIST = re.compile(
+    r"goose|</final_answer>|Delegate-by-default: use Beagle workflow|mid-task info-msg",
+    re.IGNORECASE,
+)
 
 # D-38 (release-readiness audit 2026-08-28): these canonical paths previously
 # resolved ``Path.home()`` at IMPORT time, so a later HOME change (tests,
@@ -153,9 +171,16 @@ class GooseTopOfMindRenderer:
         loader: StyleGuideLoader | None = None,
         domain: str | None = None,
         target_root: Path | None = None,
+        host: str | None = None,
+        role: str | None = None,
     ) -> None:
         self.loader = loader or StyleGuideLoader()
         self.domain: str | None = domain
+        # Host/role identify the caller (e.g. host="hermes", role="main").
+        # The default (None) keeps the historical Goose rendering byte-for-byte;
+        # Hermes callers opt in to the lean, role-aware variant.
+        self.host: str | None = host.strip().lower() if isinstance(host, str) and host.strip() else None
+        self.role: str | None = role.strip().lower() if isinstance(role, str) and role.strip() else None
         # v13.22.2: per-repo render target. When set, the per-repo artefacts
         # (.goosehints, .goose/standards.md, CLAUDE.md) are written under
         # this root instead of the beagle package root.
@@ -172,7 +197,13 @@ class GooseTopOfMindRenderer:
     # injected block never triggers a "read and respond" pause mid-task.
     COMPACT_MAX_BYTES: int = 2048
 
-    def render(self, domain: str | None = None, compact: bool = False) -> str:
+    def render(
+        self,
+        domain: str | None = None,
+        compact: bool = False,
+        host: str | None = None,
+        role: str | None = None,
+    ) -> str:
         """Render style guides to a single XML string.
 
         Args:
@@ -196,6 +227,12 @@ class GooseTopOfMindRenderer:
         if not guides:
             logger.warning("No matching style guides found (domain=%s)", effective_domain)
             return ""
+
+        eff_host, eff_role = self._resolve_host_role(host, role)
+        if eff_host == "hermes":
+            # Hermes callers get the lean, role-aware Top-of-Mind (no Goose
+            # contradictions, compact security floor, no per-turn bloat).
+            return self._render_hermes_tiered_xml(guides, effective_domain, eff_role or "main")
 
         if compact:
             return self._render_compact_xml(guides, effective_domain)
@@ -222,7 +259,12 @@ class GooseTopOfMindRenderer:
         return full_xml
 
     def render_with_placeholders(
-        self, domain: str | None = None, *, tiered: bool = False
+        self,
+        domain: str | None = None,
+        *,
+        tiered: bool = False,
+        host: str | None = None,
+        role: str | None = None,
     ) -> tuple[str, list[dict]]:
         """Render with hydration placeholders for the Layered-Tom (E3) design.
 
@@ -261,6 +303,16 @@ class GooseTopOfMindRenderer:
         if not guides:
             return "", []
 
+        eff_host, eff_role = self._resolve_host_role(host, role)
+        if eff_host == "hermes":
+            # Hermes-native lean render: no Goose contradictions/formatting,
+            # compact security floor, and no per-turn <expand>/<rag_queries>
+            # bloat. Return no hydration queries so the caller does not
+            # re-inject the ~1 KB query block.
+            return self._render_hermes_tiered_xml(
+                guides, effective_domain, eff_role or "main"
+            ), []
+
         # Collect the declarative queries from each guide's [meta]
         queries: list[dict] = []
         for guide in guides:
@@ -297,6 +349,227 @@ class GooseTopOfMindRenderer:
         hydrator_block = "\n".join(hydrator_lines)
         xml = xml.replace("</beagle_top_of_mind>", f"{hydrator_block}\n</beagle_top_of_mind>")
         return xml, queries
+
+    def render_for_host(
+        self,
+        host: str,
+        role: str = "main",
+        domain: str | None = None,
+    ) -> str:
+        """Convenience wrapper: render the Top-of-Mind for *host*/*role*."""
+        return self.render(domain=domain, host=host, role=role)
+
+    def _resolve_host_role(
+        self, host: str | None, role: str | None
+    ) -> tuple[str | None, str | None]:
+        """Resolve per-call host/role overrides against instance defaults."""
+        eff_host = host if host is not None else self.host
+        eff_role = role if role is not None else self.role
+        if isinstance(eff_host, str):
+            eff_host = eff_host.strip().lower() or None
+        if isinstance(eff_role, str):
+            eff_role = eff_role.strip().lower() or None
+        return eff_host, eff_role
+
+    @staticmethod
+    def _clip_text(text: str, limit: int) -> str:
+        """Clip *text* to *limit* chars at a word boundary with an ellipsis."""
+        if len(text) <= limit:
+            return text
+        cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;.—-")
+        return (cut or text[:limit].rstrip()) + "…"
+
+    @classmethod
+    def _hermes_pattern_allowed(cls, pattern: str) -> bool:
+        """True when a load-bearing pattern is safe for a Hermes turn."""
+        return not _HERMES_PATTERN_DENYLIST.search(str(pattern))
+
+    @classmethod
+    def _hermes_forbidden_allowed(cls, rule: str, summary: str) -> bool:
+        """True when an anti-pattern is safe to emit to Hermes."""
+        return not (
+            _HERMES_FORBIDDEN_DENYLIST.search(str(rule))
+            or _HERMES_FORBIDDEN_DENYLIST.search(str(summary))
+        )
+
+    def _hermes_protocol_lines(self, guide: dict, role: str, indent: int = 2) -> list[str]:
+        """Render ``[meta.hermes_protocol.<role>]`` as an XML block."""
+        meta = guide.get("meta") or {}
+        protocols = meta.get("hermes_protocol")
+        if not isinstance(protocols, dict):
+            return []
+        entry = protocols.get(role)
+        if not isinstance(entry, dict) or not entry:
+            return []
+        pad = " " * indent
+        lines = [
+            f'{pad}<HERMES_PROTOCOL tier="load_bearing" role="{self._xml_escape(role)}">'
+        ]
+        for key, value in entry.items():
+            lines.append(
+                f"{pad}  <{key}>{self._xml_escape(str(value).strip())}</{key}>"
+            )
+        lines.append(f"{pad}</HERMES_PROTOCOL>")
+        return lines
+
+    def _render_hermes_compact_immutable(
+        self, name: str, guide: dict, indent: int = 0
+    ) -> list[str]:
+        """Render the immutable security floor compactly, keeping every invariant.
+
+        Each subsection becomes a single line of ``key=value`` pairs so the
+        per-turn block stays small without dropping a security invariant. Long
+        prose values are clipped at 64 chars; structured values are ignored.
+        """
+        pad = " " * indent
+        lines = [
+            f'{pad}<style_guide name="{self._xml_escape(name)}" tier="immutable">'
+        ]
+        for section, data in guide.items():
+            if section == "meta" or not isinstance(data, dict):
+                continue
+            pairs: list[str] = []
+            for key, value in data.items():
+                if isinstance(value, (dict, list)):
+                    continue
+                text = self._clip_text(str(value).strip(), 56)
+                pairs.append(f"{key}={self._xml_escape(text)}")
+            if pairs:
+                lines.append(
+                    f"{pad}  <{section}>" + "; ".join(pairs) + f"</{section}>"
+                )
+        lines.append(f"{pad}</style_guide>")
+        return lines
+
+    def _render_hermes_forbidden_section(self, guide: dict, indent: int = 2) -> list[str]:
+        """Render only the non-Goose load-bearing anti-pattern summaries."""
+        rules, meta = self._forbidden_meta_pairs(guide)
+        if not rules:
+            return []
+        pad = " " * indent
+        kept: list[tuple[int, str]] = []
+        for idx, rule in enumerate(rules, 1):
+            tier = meta[idx - 1]["tier"] if meta else "background"
+            summary = meta[idx - 1]["summary"] if meta else ""
+            if tier != "load_bearing":
+                continue
+            if not self._hermes_forbidden_allowed(rule, summary):
+                continue
+            text = self._clip_text(summary or rule[:160], 115)
+            kept.append((idx, text))
+        if not kept:
+            return []
+        count = len(kept)
+        lines = [
+            f'{pad}<anti_patterns count="{count}" load_bearing="{count}" background="0">'
+        ]
+        for idx, text in kept:
+            lines.append(
+                f'{pad}  <forbidden tier="load_bearing" index="{idx}">'
+                f"{self._xml_escape(text)}</forbidden>"
+            )
+        lines.append(f"{pad}</anti_patterns>")
+        return lines
+
+    def _render_hermes_tiered_xml(
+        self, guides: list[dict], effective_domain: str | None, role: str
+    ) -> str:
+        """Hermes-native lean Top-of-Mind: no Goose contradictions or bloat.
+
+        Differences from the Goose tiered render:
+          - Hermes role protocol (from TOML ``[meta.hermes_protocol.<role>]``)
+            replaces both CRITICAL_ROUTING_PROTOCOL and EXECUTOR_PROTOCOL.
+          - Goose-only ``<formatting>`` and the contradictory/Goose-only
+            patterns + anti-patterns are filtered out.
+          - The immutable security floor is rendered compactly with all
+            invariants preserved.
+          - ``<expand>`` / hydration queries are omitted for the Hermes main
+            turn to keep the block within the per-turn budget.
+        """
+        role = (role or "main").strip().lower() or "main"
+        role_label = (
+            "Hermes subagent — Beagle workflow executor"
+            if role == "subagent"
+            else "Hermes main agent — Beagle doctrine"
+        )
+        lines: list[str] = [
+            "<beagle_top_of_mind>",
+            '<license_to_deviate expires_after_turn="1" reason="explicit_user_override"'
+            "><warning>Deviation requires explicit user instruction; expires after ONE "
+            "turn.</warning></license_to_deviate>",
+            "<beagle_system_identity>",
+            f"  <role>{self._xml_escape(role_label)}</role>",
+            "  <prime_directive>NEVER STOP. Execute, validate, iterate. "
+            "On ambiguity: assume most useful action.</prime_directive>",
+            "  <context_management>",
+            '    <proactive_compaction threshold="0.58" hook="beagle-context"/>',
+            "    <post_compaction_rehydration>Read .beagle/progress.xml after "
+            "compaction. CONTINUE.</post_compaction_rehydration>",
+            "  </context_management>",
+            "</beagle_system_identity>",
+        ]
+
+        protocol_emitted = False
+        for guide in guides:
+            meta = guide.get("meta", {}) or {}
+            name = meta.get("name", meta.get("file", "unnamed"))
+
+            if meta.get("immutable") or meta.get("tier") == 4:
+                lines.extend(self._render_hermes_compact_immutable(name, guide))
+                continue
+
+            inner: list[str] = []
+            protocol = self._hermes_protocol_lines(guide, role, indent=2)
+            if protocol and not protocol_emitted:
+                inner.extend(protocol)
+                protocol_emitted = True
+
+            patterns = [
+                p
+                for p in self._tiered_patterns(guide, tier=self.PATTERN_TIER_LOAD_BEARING)
+                if self._hermes_pattern_allowed(p)
+            ]
+            if patterns:
+                inner.append("  <load_bearing_patterns>")
+                for p in patterns:
+                    head, _, tail = str(p).partition(":")
+                    gist = self._clip_text(
+                        tail.strip().split(". ", 1)[0].strip(), 110
+                    )
+                    if gist:
+                        inner.append(
+                            f'    <pattern name="{self._xml_escape(head.strip())}">'
+                            f"{self._xml_escape(gist)}</pattern>"
+                        )
+                    else:
+                        inner.append(
+                            f"    <pattern>{self._xml_escape(head.strip())}</pattern>"
+                        )
+                inner.append("  </load_bearing_patterns>")
+
+            inner.extend(self._render_hermes_forbidden_section(guide, indent=2))
+            inner.extend(
+                self._render_rules_meta(guide, indent=2, max_summary_chars=140)
+            )
+
+            if inner:
+                lines.append(
+                    f'<style_guide name="{self._xml_escape(name)}" tier="load_bearing">'
+                )
+                lines.extend(inner)
+                lines.append("</style_guide>")
+
+        lines.append("</beagle_top_of_mind>")
+        xml = "\n".join(lines) + "\n"
+        size = len(xml.encode("utf-8"))
+        if size > self.HERMES_TOM_SOFT_CAP_BYTES:
+            logger.warning(
+                "Hermes tiered Top-of-Mind is %d bytes (budget %d) — prune the "
+                "Hermes-facing load-bearing tier",
+                size,
+                self.HERMES_TOM_SOFT_CAP_BYTES,
+            )
+        return xml
 
     def _tom_header_lines(
         self,
@@ -400,6 +673,11 @@ class GooseTopOfMindRenderer:
     # until the guide TOMLs are pruned.
     SESSION_TIER_SOFT_CAP_BYTES: ClassVar[int] = 14_000
 
+    # Hermes-native lean Top-of-Mind budget. The Hermes main turn omits
+    # Goose-only sections and filters contradictory entries; exceeding this
+    # budget is logged (not clipped) so the TOML tier gets pruned at root.
+    HERMES_TOM_SOFT_CAP_BYTES: ClassVar[int] = 6_500
+
     def _always_bytes_cap(self, guides: list[dict]) -> int:
         """The doctrine's declared always-on budget (informational).
 
@@ -415,13 +693,25 @@ class GooseTopOfMindRenderer:
                     break
         return 3072
 
-    def _render_tiered_xml(self, guides: list[dict], effective_domain: str | None) -> str:
+    def _render_tiered_xml(
+        self,
+        guides: list[dict],
+        effective_domain: str | None,
+        *,
+        host: str | None = None,
+        role: str | None = None,
+    ) -> str:
         """Render the load-bearing tier only, plus an ``<expand>`` pointer.
 
         This is the canonical per-turn artefact. Full section text is
         available on demand via the ``get_style_guide`` / ``list_style_guides``
         MCP tools, named in the ``<expand>`` block.
         """
+        eff_host, eff_role = self._resolve_host_role(host, role)
+        if eff_host == "hermes":
+            return self._render_hermes_tiered_xml(
+                guides, effective_domain, eff_role or "main"
+            )
         lines = self._tom_header_lines(guides, effective_domain, tiered=True)
 
         for guide in guides:
@@ -502,7 +792,9 @@ class GooseTopOfMindRenderer:
             )
         return xml
 
-    def _render_rules_meta(self, guide: dict, indent: int = 4) -> list[str]:
+    def _render_rules_meta(
+        self, guide: dict, indent: int = 4, *, max_summary_chars: int | None = None
+    ) -> list[str]:
         """Render ``rules_meta`` (run-to-completion) load-bearing summaries.
 
         ``rules_meta`` mirrors ``anti_patterns.forbidden_meta``: a list of
@@ -520,7 +812,10 @@ class GooseTopOfMindRenderer:
         lines = [f'{pad}<run_to_completion_rules count="{len(meta)}" load_bearing="{len(load)}">']
         for m in load:
             rid = self._xml_escape(str(m.get("id", "?")))
-            summary = self._xml_escape(str(m.get("summary", "")))
+            summary = str(m.get("summary", ""))
+            if max_summary_chars is not None:
+                summary = self._clip_text(summary, max_summary_chars)
+            summary = self._xml_escape(summary)
             lines.append(f'{pad}  <rule id="{rid}">{summary}</rule>')
         lines.append(f"{pad}</run_to_completion_rules>")
         return lines
