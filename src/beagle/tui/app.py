@@ -376,8 +376,12 @@ class BeagleApp(App):
 
     @on(ContextUpdate)
     def on_context_update(self, message: ContextUpdate) -> None:
-        self.context_utilization = message.utilization
-        self.query_one("#context-progress").update(progress=min(100, message.utilization))  # type: ignore[attr-defined]
+        # ContextWarning.utilization is a 0.0-1.0+ fraction (unit contract in
+        # cost_tracker.CONTEXT_WARNING_UTILIZATION_UNIT); the progress bar
+        # takes a 0-100 percentage.
+        pct = message.utilization * 100.0
+        self.context_utilization = pct
+        self.query_one("#context-progress").update(progress=min(100, pct))  # type: ignore[attr-defined]
 
     @on(SLOUpdate)
     def on_slo_update(self, message: SLOUpdate) -> None:
