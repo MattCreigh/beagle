@@ -76,3 +76,4 @@ scripts/sync-to-opt-venv.sh
 # so it is local state, not reviewed source (same rule as the rendered
 # .agents/plugins/*/hooks/hooks.json).
 /.pi/
+.worktrees/

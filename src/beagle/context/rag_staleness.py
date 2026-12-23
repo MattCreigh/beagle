@@ -21,6 +21,7 @@ import asyncio
 import json
 import logging
 import os
+import tempfile
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -52,10 +53,30 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
-_STALENESS_FILE = os.environ.get(
-    "BEAGLE_RAG_STALENESS_FILE",
-    str(Path.home() / ".beagle" / "rag_staleness.json"),
-)
+def _default_staleness_file() -> str:
+    """Resolve where the live RAG staleness record lives.
+
+    Order:
+
+    1. ``$BEAGLE_RAG_STALENESS_FILE`` — explicit operator/test override.
+    2. Under pytest (``PYTEST_CURRENT_TEST`` set): a file isolated from the
+       operator's ``~/.beagle/rag_staleness.json``. Without this, any test
+       that reaches the singleton tracker rewrites the live record (observed:
+       a reentrancy test left the live record describing ``/tmp/whatever`` as
+       the ingested codebase, so the record no longer described the real
+       corpus). ``$BEAGLE_DATA_ROOT`` is honoured when a test set it.
+    3. ``~/.beagle/rag_staleness.json`` — the live record.
+    """
+    override = os.environ.get("BEAGLE_RAG_STALENESS_FILE")
+    if override:
+        return override
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        data_root = os.environ.get("BEAGLE_DATA_ROOT")
+        if data_root:
+            return str(Path(data_root).expanduser() / "rag_staleness.json")
+        return str(Path(tempfile.gettempdir()) / f"beagle-rag-staleness-pytest-{os.getpid()}.json")
+    return str(Path.home() / ".beagle" / "rag_staleness.json")
+
 
 # Minimum interval between hot-swap reingestion ATTEMPTS (seconds).
 #
@@ -112,7 +133,9 @@ def _is_default_sidecar(tracker: RAGStalenessTracker) -> bool:
     ``staleness_file`` override, which is how every existing reingest test
     already isolates itself from the production state.
     """
-    return str(tracker._file) == str(Path(_STALENESS_FILE))  # type: ignore[has-type]
+    # Resolved at call time, not import time: pytest marks PYTEST_CURRENT_TEST
+    # only while a test runs, so an import-time value would be the live path.
+    return str(tracker._file) == str(Path(_default_staleness_file()))  # type: ignore[has-type]
 
 
 def _seconds_since(epoch: float) -> float:
@@ -311,7 +334,7 @@ class RAGStalenessTracker:
                 self._load()
             return
         self._initialized = True
-        self._file = Path(staleness_file or _STALENESS_FILE)
+        self._file = Path(staleness_file or _default_staleness_file())
         self._record = StalenessRecord()
         self._load()
 
